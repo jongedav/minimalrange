@@ -1,7 +1,11 @@
 ## Interface: 16001
 ## Title: MinimalRange
 ## Notes: Minimal and customizable range indicators.
-## Version: 0.0.1
+## Version: 0.0.4
 ## SavedVariables: MinimalRangeDB
 
-MinimalRange.lua
+Config.lua
+Range.lua
+Display.lua
+Settings.lua
+Core.lua
