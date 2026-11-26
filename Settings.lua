@@ -113,12 +113,13 @@ local function SetSwatch(swatch, color)
     swatch:SetColorTexture(color[1], color[2], color[3], 1)
 end
 
-local function CreateRuleEditor(db, UpdateRange)
+local function CreateRuleEditor(db, OnRulesChanged)
     local rules = db.spellRules
+    local rowWidth = 602
     local parent = SettingsPanel or UIParent
     local editor = CreateFrame("Frame", nil, parent)
     editor:Hide()
-    editor:SetSize(510, 352)
+    editor:SetSize(rowWidth + 44, 352)
     editor:SetPoint("CENTER", UIParent, "CENTER")
     -- Above Settings content, but below the native DIALOG-strata color picker.
     editor:SetFrameStrata("HIGH")
@@ -136,11 +137,11 @@ local function CreateRuleEditor(db, UpdateRange)
 
     local scroll = CreateFrame("ScrollFrame", nil, editor)
     scroll:SetPoint("TOPLEFT", 16, -66)
-    scroll:SetSize(466, 238)
+    scroll:SetSize(rowWidth, 238)
     scroll:EnableMouseWheel(true)
 
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(466, 238)
+    content:SetSize(rowWidth, 238)
     scroll:SetScrollChild(content)
 
     local slider = CreateFrame("Slider", nil, editor)
@@ -171,7 +172,7 @@ local function CreateRuleEditor(db, UpdateRange)
 
     local function RulesChanged(position)
         Refresh(position)
-        UpdateRange()
+        OnRulesChanged()
     end
 
     local function MoveRule(index, offset)
@@ -184,7 +185,7 @@ local function CreateRuleEditor(db, UpdateRange)
 
     local function CreateRow(index)
         local row = CreateFrame("Frame", nil, content)
-        row:SetSize(466, rowHeight)
+        row:SetSize(rowWidth, rowHeight)
         row:SetPoint("TOPLEFT", 0, -(index - 1) * rowHeight)
         row.icon = row:CreateTexture(nil, "ARTWORK")
         row.icon:SetSize(24, 24)
@@ -204,7 +205,7 @@ local function CreateRuleEditor(db, UpdateRange)
         row.enabled:SetPoint("LEFT", 240, 0)
         row.enabled:SetScript("OnClick", function(self)
             rules[index].enabled = not not self:GetChecked()
-            UpdateRange()
+            OnRulesChanged()
         end)
 
         local color = CreateButton(row, "", 34, function()
@@ -213,7 +214,7 @@ local function CreateRuleEditor(db, UpdateRange)
                 if rules[index] == rule then
                     SetSwatch(row.swatch, rule.color)
                 end
-                UpdateRange()
+                OnRulesChanged()
             end)
         end)
         color:SetPoint("LEFT", 278, 0)
@@ -221,15 +222,35 @@ local function CreateRuleEditor(db, UpdateRange)
         row.swatch:SetPoint("CENTER")
         row.swatch:SetSize(18, 12)
 
+        row.combat = CreateFrame("DropdownButton", nil, row, "WowStyle2DropdownTemplate")
+        row.combat:SetSize(120, 25)
+        row.combat:SetPoint("LEFT", 324, 0)
+        local function IsSelected(condition)
+            local rule = rules[index]
+            return rule and rule.combat == condition
+        end
+        local function SetSelected(condition)
+            local rule = rules[index]
+            if rule and rule.combat ~= condition then
+                rule.combat = condition
+                OnRulesChanged()
+            end
+        end
+        row.combat:SetupMenu(function(_, menu)
+            menu:CreateRadio("Always", IsSelected, SetSelected, "always")
+            menu:CreateRadio("Inside combat", IsSelected, SetSelected, "in_combat")
+            menu:CreateRadio("Outside combat", IsSelected, SetSelected, "out_of_combat")
+        end)
+
         row.up = CreateButton(row, "Up", 36, function() MoveRule(index, -1) end)
-        row.up:SetPoint("LEFT", 316, 0)
+        row.up:SetPoint("LEFT", 452, 0)
         row.down = CreateButton(row, "Down", 49, function() MoveRule(index, 1) end)
-        row.down:SetPoint("LEFT", 356, 0)
+        row.down:SetPoint("LEFT", 492, 0)
         local remove = CreateButton(row, "Remove", 57, function()
             table.remove(rules, index)
             RulesChanged()
         end)
-        remove:SetPoint("LEFT", 409, 0)
+        remove:SetPoint("LEFT", 545, 0)
         return row
     end
 
@@ -283,6 +304,7 @@ local function CreateRuleEditor(db, UpdateRange)
                 row.label:SetText(C_Spell.GetSpellName(spellID) or ("Spell ID " .. spellID))
                 row.enabled:SetChecked(entry.enabled)
                 SetSwatch(row.swatch, entry.color)
+                row.combat:Update()
                 row.up:SetEnabled(index > 1)
                 row.down:SetEnabled(index < #rules)
             end
@@ -324,7 +346,7 @@ local function CreateRuleEditor(db, UpdateRange)
 end
 
 -- Settings
-function addon.RegisterSettings(db, ApplyAppearance, UpdateRange)
+function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged)
     local defaults = addon.defaults
     local category, layout =
     Settings.RegisterVerticalLayoutCategory("MinimalRange")
@@ -363,7 +385,7 @@ function addon.RegisterSettings(db, ApplyAppearance, UpdateRange)
         "Spell rules",
         "Manage Spell Rules",
         function()
-            editor = editor or CreateRuleEditor(db, UpdateRange)
+            editor = editor or CreateRuleEditor(db, OnRulesChanged)
             editor:Show()
         end,
         "Choose which spells to track and set their priority and colors.",

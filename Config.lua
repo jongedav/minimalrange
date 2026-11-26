@@ -19,6 +19,7 @@ function addon.NewSpellRule(spellID, color)
         spellID = spellID,
         color = color and CopyTable(color) or {1, 1, 1},
         enabled = true,
+        combat = "always",
     }
 end
 
@@ -38,6 +39,12 @@ function addon.InitializeDB()
         db.spellRules = {addon.NewSpellRule(db.spellID or 100, db.inRangeColor)}
         db.spellID = nil
         db.inRangeColor = nil
+    end
+
+    for _, rule in ipairs(db.spellRules) do
+        if rule.combat == nil then
+            rule.combat = "always"
+        end
     end
 
     return db
