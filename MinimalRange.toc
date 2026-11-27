@@ -9,6 +9,7 @@
 #@end-non-debug@
 ## SavedVariables: MinimalRangeDB
 ## SavedVariablesPerCharacter: MinimalRangeCharacterDB
+## X-Curse-Project-ID: 1834630
 
 Config.lua
 Range.lua
