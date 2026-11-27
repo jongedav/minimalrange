@@ -1,6 +1,7 @@
 local _, addon = ...
 
 addon.UPDATE_INTERVAL = 0.25
+addon.DEFAULT_SPELL_ID = 100 -- Charge
 
 local defaults = {
     enabled = true,
@@ -39,7 +40,7 @@ function addon.InitializeDB()
 
     -- An existing empty list is intentional; don't restore a removed rule.
     if db.spellRules == nil then
-        db.spellRules = {addon.NewSpellRule(db.spellID or 100, db.inRangeColor)}
+        db.spellRules = {addon.NewSpellRule(db.spellID or addon.DEFAULT_SPELL_ID, db.inRangeColor)}
         db.spellID = nil
         db.inRangeColor = nil
     end

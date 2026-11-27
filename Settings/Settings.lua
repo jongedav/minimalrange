@@ -1,0 +1,66 @@
+local _, addon = ...
+
+local ui = {}
+addon.Settings = ui
+
+function ui.RegisterSetting(category, db, key, name, OnChanged)
+    local default = addon.defaults[key]
+    local setting = Settings.RegisterAddOnSetting(
+        category, "MinimalRange_" .. key, key, db, type(default), name, default
+    )
+    if OnChanged then
+        setting:SetValueChangedCallback(OnChanged)
+    end
+    return setting
+end
+
+-- Blizzard's settings list recycles its rows. The embedded controls belong
+-- to the page, not to a particular recycled host frame.
+MinimalRangeSettingsSectionMixin = {}
+
+function MinimalRangeSettingsSectionMixin:Init(initializer)
+    local data = initializer:GetData()
+    local content = data.content
+    self.minimalRangeContent = content
+    content:SetParent(self)
+    content:SetAllPoints(self)
+    content:Show()
+end
+
+function MinimalRangeSettingsSectionMixin:Release()
+    local content = self.minimalRangeContent
+    if content then
+        content:Hide()
+        content:ClearAllPoints()
+        content:SetParent(nil)
+        self.minimalRangeContent = nil
+    end
+end
+
+function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged, OnDisplayModeChanged)
+    local root = Settings.RegisterVerticalLayoutCategory("MinimalRange")
+    ui.RegisterGeneral(root, db, UpdateRange, OnDisplayModeChanged)
+
+    local spellRules, spellLayout = Settings.RegisterVerticalLayoutSubcategory(root, "Spell Rules")
+    local appearance, appearanceLayout = Settings.RegisterVerticalLayoutSubcategory(root, "Appearance")
+
+    local UpdatePreview = ui.RegisterAppearance(appearance, appearanceLayout, db, function()
+        ApplyAppearance()
+        UpdateRange()
+    end)
+    ui.RegisterSpellRules(spellRules, spellLayout, db, function()
+        OnRulesChanged()
+        UpdatePreview()
+    end, function()
+        UpdateRange()
+        UpdatePreview()
+    end)
+
+    Settings.RegisterAddOnCategory(root)
+
+    SLASH_MINIMALRANGE1 = "/mr"
+    SLASH_MINIMALRANGE2 = "/minimalrange"
+    SlashCmdList["MINIMALRANGE"] = function()
+        Settings.OpenToCategory(root:GetID())
+    end
+end

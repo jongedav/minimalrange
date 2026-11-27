@@ -8,5 +8,9 @@ Config.lua
 Range.lua
 Display.lua
 Nameplates.lua
-Settings.lua
+Settings\Settings.lua
+Settings\Sections.xml
+Settings\General.lua
+Settings\SpellRules.lua
+Settings\Appearance.lua
 Core.lua
