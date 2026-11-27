@@ -1,9 +1,12 @@
 local _, addon = ...
 
-addon.UPDATE_INTERVAL = 0.1
+addon.UPDATE_INTERVAL = 0.25
 
 local defaults = {
     enabled = true,
+    displayMode = "target",
+    includeUntargetedNeutrals = true,
+    highestSpellRankOnly = true,
     width = 6,
     height = 14,
     offsetX = 6,

@@ -1,9 +1,12 @@
 local ADDON_NAME, addon = ...
 
 local display = addon.Display
+local nameplates = addon.Nameplates
 local db
 local inCombat
 local eligibleRules = {}
+local indicators = {}
+local ticker
 
 local function RebuildEligibleRules()
     local count = 0
@@ -23,35 +26,128 @@ local function RebuildEligibleRules()
 end
 
 local function ApplyAppearance()
-    display.ApplyAppearance(db)
+    for _, indicator in pairs(indicators) do
+        display.ApplyAppearance(indicator, db)
+    end
 end
 
-local function UpdateRange()
-    if not db.enabled then
-        display.Hide()
+local function ReleaseIndicator(unit)
+    local indicator = indicators[unit]
+    if indicator then
+        display.Release(indicator)
+        indicators[unit] = nil
+    end
+end
+
+local function RefreshUnit(unit, plate, targetPlate, evaluate)
+    local isTarget = plate == targetPlate
+    if db.displayMode == "target" then
+        if not isTarget then
+            ReleaseIndicator(unit)
+            return
+        end
+    elseif db.displayMode == "untargeted" and not nameplates.IsUntargeted(unit, plate, targetPlate) then
+        ReleaseIndicator(unit)
         return
     end
 
-    local plate = C_NamePlate.GetNamePlateForUnit("target")
-    if not plate then
-        display.SetPlate(nil, db)
-        display.Hide()
+    -- Spell range determines applicability for the selected target, including heals.
+    local rangeUnit = isTarget and "target" or unit
+    if not nameplates.IsLivingUnit(rangeUnit, plate)
+        or (not isTarget and not nameplates.IsAttackable(unit))
+    then
+        ReleaseIndicator(unit)
         return
     end
 
-    display.SetPlate(plate, db)
+    if not isTarget and not db.includeUntargetedNeutrals and not nameplates.IsNonNeutral(unit)
+    then
+        ReleaseIndicator(unit)
+        return
+    end
 
-    local color = addon.GetRangeColor("target", eligibleRules, db.outOfRangeColor)
-    if color then
-        display.Show(color)
+    local indicator = indicators[unit]
+    if not indicator then
+        indicator = display.Acquire(unit, plate, db)
+        indicators[unit] = indicator
+        evaluate = true
+    end
+    if evaluate then
+        display.SetColor(indicator, addon.GetRangeColor(rangeUnit, eligibleRules, db.outOfRangeColor))
+    end
+end
+
+local RefreshIndicators
+
+local function UpdateTicker()
+    if next(indicators) then
+        if not ticker then
+            ticker = C_Timer.NewTicker(addon.UPDATE_INTERVAL, RefreshIndicators)
+        end
+    elseif ticker then
+        ticker:Cancel()
+        ticker = nil
+    end
+end
+
+local function CanEvaluate()
+    return db.enabled and #eligibleRules > 0
+end
+
+local function ReconcileIndicators(evaluate)
+    if not CanEvaluate() then
+        for unit in pairs(indicators) do
+            ReleaseIndicator(unit)
+        end
     else
-        display.Hide()
+        local targetPlate = nameplates.GetPlate("target")
+        for unit, indicator in pairs(indicators) do
+            if nameplates.active[unit] ~= indicator.plate
+                or (db.displayMode == "target" and indicator.plate ~= targetPlate)
+            then
+                ReleaseIndicator(unit)
+            end
+        end
+
+        if db.displayMode == "target" then
+            local unit = nameplates.GetUnit(targetPlate)
+            if unit then
+                RefreshUnit(unit, targetPlate, targetPlate, evaluate)
+            end
+        else
+            for unit, plate in pairs(nameplates.active) do
+                RefreshUnit(unit, plate, targetPlate, evaluate)
+            end
+        end
+    end
+    UpdateTicker()
+end
+
+RefreshIndicators = function()
+    ReconcileIndicators(true)
+end
+
+local function OnDisplayModeChanged()
+    nameplates.Sync()
+    RefreshIndicators()
+end
+
+local function OnUnitStateChanged(eventUnit)
+    if not CanEvaluate() then
+        return
+    end
+    local unit = nameplates.GetEventUnit(eventUnit)
+    if unit then
+        -- Health events may be frequent. Only evaluate range if the plate just
+        -- became eligible; otherwise the ticker handles its range updates.
+        RefreshUnit(unit, nameplates.active[unit], nameplates.GetPlate("target"), false)
+        UpdateTicker()
     end
 end
 
 local function OnRulesChanged()
     RebuildEligibleRules()
-    UpdateRange()
+    RefreshIndicators()
 end
 
 local function SetCombatState(newState)
@@ -59,18 +155,16 @@ local function SetCombatState(newState)
         inCombat = newState
         RebuildEligibleRules()
     end
-    UpdateRange()
+    RefreshIndicators()
 end
 
 local function Initialize()
     db = addon.InitializeDB()
     inCombat = not not UnitAffectingCombat("player")
     RebuildEligibleRules()
-    ApplyAppearance()
-    addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged)
+    addon.RegisterSettings(db, ApplyAppearance, RefreshIndicators, OnRulesChanged, OnDisplayModeChanged)
 
-    UpdateRange()
-    C_Timer.NewTicker(addon.UPDATE_INTERVAL, UpdateRange)
+    OnDisplayModeChanged()
 end
 
 -- Wait until saved variables are loaded
@@ -78,18 +172,42 @@ local events = CreateFrame("Frame")
 
 events:RegisterEvent("ADDON_LOADED")
 
-events:SetScript("OnEvent", function(self, event, addonName)
-    if event == "ADDON_LOADED" and addonName == ADDON_NAME then
+events:SetScript("OnEvent", function(self, event, arg)
+    if event == "ADDON_LOADED" and arg == ADDON_NAME then
         Initialize()
         self:UnregisterEvent("ADDON_LOADED")
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
+        self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
+        self:RegisterEvent("PLAYER_TARGET_CHANGED")
+        self:RegisterEvent("UNIT_FLAGS")
+        self:RegisterEvent("UNIT_FACTION")
+        self:RegisterEvent("UNIT_HEALTH")
     elseif event == "PLAYER_REGEN_DISABLED" then
         SetCombatState(true)
     elseif event == "PLAYER_REGEN_ENABLED" then
         SetCombatState(false)
     elseif event == "PLAYER_ENTERING_WORLD" then
+        nameplates.Sync()
         SetCombatState(not not UnitAffectingCombat("player"))
+    elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
+        if event == "NAME_PLATE_UNIT_ADDED" then
+            local unit = nameplates.Add(arg)
+            if unit then
+                -- The client may reuse both the token and the same frame.
+                ReleaseIndicator(unit)
+            end
+        else
+            nameplates.Remove(arg)
+        end
+        ReconcileIndicators(false)
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        RefreshIndicators()
+    elseif event == "UNIT_FACTION" and (not issecretvalue or not issecretvalue(arg)) and arg == "player" then
+        RefreshIndicators()
+    elseif event == "UNIT_FLAGS" or event == "UNIT_FACTION" or event == "UNIT_HEALTH" then
+        OnUnitStateChanged(arg)
     end
 end)

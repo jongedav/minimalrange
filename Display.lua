@@ -3,56 +3,65 @@ local _, addon = ...
 local display = {}
 addon.Display = display
 
-local indicator = CreateFrame("Frame", nil, UIParent)
+local pool = {}
 
-indicator:SetFrameStrata("HIGH")
-indicator:Hide()
+local function CreateIndicator()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetFrameStrata("HIGH")
+    frame:Hide()
 
-local texture = indicator:CreateTexture(nil, "ARTWORK")
-texture:SetAllPoints(indicator)
+    local texture = frame:CreateTexture(nil, "ARTWORK")
+    texture:SetAllPoints(frame)
 
-local currentPlate
-local lastR, lastG, lastB
+    return {frame = frame, texture = texture}
+end
 
-function display.ApplyAppearance(db)
-    indicator:SetSize(db.width, db.height)
-
-    indicator:ClearAllPoints()
-
-    if currentPlate then
-        indicator:SetPoint(
-            "LEFT",
-            currentPlate,
-            "RIGHT",
-            db.offsetX,
-            db.offsetY
-        )
+function display.ApplyAppearance(indicator, db)
+    local frame = indicator.frame
+    if indicator.width ~= db.width or indicator.height ~= db.height then
+        frame:SetSize(db.width, db.height)
+        indicator.width, indicator.height = db.width, db.height
+    end
+    if indicator.anchor ~= indicator.plate
+        or indicator.offsetX ~= db.offsetX or indicator.offsetY ~= db.offsetY
+    then
+        frame:ClearAllPoints()
+        frame:SetPoint("LEFT", indicator.plate, "RIGHT", db.offsetX, db.offsetY)
+        indicator.anchor = indicator.plate
+        indicator.offsetX, indicator.offsetY = db.offsetX, db.offsetY
     end
 end
 
-function display.SetPlate(plate, db)
-    if plate ~= currentPlate then
-        currentPlate = plate
-        if plate then
-            display.ApplyAppearance(db)
+function display.Acquire(unit, plate, db)
+    local indicator = table.remove(pool) or CreateIndicator()
+    indicator.unit, indicator.plate = unit, plate
+    display.ApplyAppearance(indicator, db)
+    return indicator
+end
+
+function display.SetColor(indicator, color)
+    local frame = indicator.frame
+    if not color then
+        if frame:IsShown() then
+            frame:Hide()
         end
+        return
     end
-end
 
-function display.Hide()
-    if indicator:IsShown() then
-        indicator:Hide()
-    end
-end
-
-function display.Show(color)
     local r, g, b = color[1], color[2], color[3]
-    if r ~= lastR or g ~= lastG or b ~= lastB then
-        texture:SetColorTexture(r, g, b, 1)
-        lastR, lastG, lastB = r, g, b
+    if r ~= indicator.r or g ~= indicator.g or b ~= indicator.b then
+        indicator.texture:SetColorTexture(r, g, b, 1)
+        indicator.r, indicator.g, indicator.b = r, g, b
     end
+    if not frame:IsShown() then
+        frame:Show()
+    end
+end
 
-    if not indicator:IsShown() then
-        indicator:Show()
-    end
+function display.Release(indicator)
+    display.SetColor(indicator, nil)
+    indicator.frame:ClearAllPoints()
+    indicator.unit, indicator.plate, indicator.anchor = nil, nil, nil
+    indicator.r, indicator.g, indicator.b = nil, nil, nil
+    pool[#pool + 1] = indicator
 end

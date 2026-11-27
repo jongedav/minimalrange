@@ -9,14 +9,11 @@ local function HasSpell(rules, spellID)
     return false
 end
 
-local function GetSpellOptions(rules)
+local function GetSpellOptions()
     local bank = Enum.SpellBookSpellBank.Player
 
     local spells = {}
     local seen = {}
-    for _, rule in ipairs(rules) do
-        seen[rule.spellID] = true
-    end
 
     for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
         local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
@@ -49,6 +46,7 @@ local function GetSpellOptions(rules)
                             table.insert(spells, {
                                 id = id,
                                 name = label,
+                                lowRank = C_SpellBook.IsSpellBookItemLowRank(slot, bank),
                             })
 
                             seen[id] = true
@@ -113,6 +111,70 @@ local function SetSwatch(swatch, color)
     swatch:SetColorTexture(color[1], color[2], color[3], 1)
 end
 
+local function CreateIndicatorPreview(parent, db)
+    local preview = CreateFrame("Frame", nil, parent)
+    preview:SetPoint("BOTTOMRIGHT", UIParent, "BOTTOMRIGHT", -24, 24)
+    preview:SetSize(342, 228)
+    preview:SetClampedToScreen(true)
+    preview:SetFrameStrata("HIGH")
+    preview:SetFrameLevel(parent:GetFrameLevel() + 50)
+    preview:EnableMouse(true)
+    preview:Hide()
+
+    local background = preview:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints()
+    background:SetColorTexture(0.07, 0.07, 0.07, 0.98)
+
+    local title = preview:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("TOPLEFT", 16, -16)
+    title:SetText("Indicator preview")
+    local close = CreateButton(preview, "Close", 64, function() preview:Hide() end)
+    close:SetPoint("TOPRIGHT", -12, -10)
+
+    local function CreateSample(x, label)
+        local caption = preview:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        caption:SetPoint("TOP", preview, "TOPLEFT", x, -43)
+        caption:SetText(label)
+        local plate = preview:CreateTexture(nil, "ARTWORK")
+        plate:SetPoint("TOP", preview, "TOPLEFT", x - 20, -117)
+        plate:SetSize(64, 9)
+        plate:SetColorTexture(0.36, 0.41, 0.46, 1)
+        return plate, preview:CreateTexture(nil, "OVERLAY")
+    end
+
+    local inPlate, inIndicator = CreateSample(80, "In range")
+    local outPlate, outIndicator = CreateSample(248, "Out of range")
+    local hint = preview:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    hint:SetPoint("BOTTOMLEFT", 16, 12)
+    hint:SetPoint("BOTTOMRIGHT", -16, 12)
+    hint:SetJustifyH("LEFT")
+    hint:SetText("Samples only. In game, use a visible nameplate and a spell that applies to the unit and your combat state.")
+
+    local function UpdateSample(indicator, plate, color)
+        indicator:SetSize(db.width, db.height)
+        indicator:ClearAllPoints()
+        indicator:SetPoint("LEFT", plate, "RIGHT", db.offsetX, db.offsetY)
+        SetSwatch(indicator, color)
+    end
+
+    local defaultColor = {1, 1, 1}
+    local function RefreshPreview()
+        local color = defaultColor
+        for _, rule in ipairs(db.spellRules) do
+            if rule.enabled then
+                color = rule.color
+                break
+            end
+        end
+        UpdateSample(inIndicator, inPlate, color)
+        UpdateSample(outIndicator, outPlate, db.outOfRangeColor)
+    end
+
+    preview:SetScript("OnShow", RefreshPreview)
+    preview:SetScript("OnHide", function(self) self:Hide() end)
+    return preview, RefreshPreview
+end
+
 local function CreateRuleEditor(db, OnRulesChanged)
     local rules = db.spellRules
     local rowWidth = 602
@@ -136,17 +198,17 @@ local function CreateRuleEditor(db, OnRulesChanged)
     hint:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
 
     local scroll = CreateFrame("ScrollFrame", nil, editor)
-    scroll:SetPoint("TOPLEFT", 16, -66)
-    scroll:SetSize(rowWidth, 238)
+    scroll:SetPoint("TOPLEFT", 16, -84)
+    scroll:SetSize(rowWidth, 220)
     scroll:EnableMouseWheel(true)
 
     local content = CreateFrame("Frame", nil, scroll)
-    content:SetSize(rowWidth, 238)
+    content:SetSize(rowWidth, 220)
     scroll:SetScrollChild(content)
 
     local slider = CreateFrame("Slider", nil, editor)
     slider:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 4, 0)
-    slider:SetSize(12, 238)
+    slider:SetSize(12, 220)
     slider:SetOrientation("VERTICAL")
     slider:EnableMouse(true)
     local thumb = slider:CreateTexture(nil, "OVERLAY")
@@ -166,9 +228,39 @@ local function CreateRuleEditor(db, OnRulesChanged)
 
     local ruleRows, spellRows = {}, {}
     local options
+    local spellbook
+    local spellLabels = {}
     local ruleScroll = 0
     local rowHeight = 34
     local Refresh
+
+    local function RefreshSpellbook()
+        spellbook = GetSpellOptions()
+        for _, spell in ipairs(spellbook) do
+            spellLabels[spell.id] = spell.name
+        end
+    end
+
+    local function FilterSpellOptions()
+        options = {}
+        for _, spell in ipairs(spellbook) do
+            if (not db.highestSpellRankOnly or not spell.lowRank) and not HasSpell(rules, spell.id) then
+                options[#options + 1] = spell
+            end
+        end
+    end
+
+    local headings = CreateFrame("Frame", nil, editor)
+    headings:SetPoint("BOTTOMLEFT", scroll, "TOPLEFT")
+    headings:SetSize(rowWidth, 18)
+    local function AddHeading(text, x, y)
+        local heading = headings:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+        heading:SetPoint("CENTER", headings, "TOPLEFT", x, y)
+        heading:SetText(text)
+    end
+    AddHeading("Enabled", 256, -9)
+    AddHeading("Color", 295, -9)
+    AddHeading("Combat", 384, -9)
 
     local function RulesChanged(position)
         Refresh(position)
@@ -261,8 +353,9 @@ local function CreateRuleEditor(db, OnRulesChanged)
             local spell = options and options[index]
             if spell and not HasSpell(rules, spell.id) then
                 rules[#rules + 1] = addon.NewSpellRule(spell.id)
-                options = nil
-                RulesChanged(math.max(0, #rules * rowHeight - scroll:GetHeight()))
+                table.remove(options, index)
+                ruleScroll = math.max(0, #rules * rowHeight - scroll:GetHeight())
+                RulesChanged()
             end
         end)
         add:SetPoint("RIGHT")
@@ -275,11 +368,22 @@ local function CreateRuleEditor(db, OnRulesChanged)
             Refresh(ruleScroll)
         else
             ruleScroll = slider:GetValue()
-            options = GetSpellOptions(rules)
+            RefreshSpellbook()
+            FilterSpellOptions()
             Refresh(0)
         end
     end)
     action:SetPoint("BOTTOMLEFT", 16, 12)
+
+    local highestRank = CreateFrame("CheckButton", nil, editor, "UICheckButtonTemplate")
+    highestRank:SetPoint("LEFT", action, "RIGHT", 16, 0)
+    highestRank.Text:SetText("Highest known rank only")
+    highestRank:SetScript("OnClick", function(self)
+        db.highestSpellRankOnly = not not self:GetChecked()
+        FilterSpellOptions()
+        Refresh(0)
+    end)
+
     local close = CreateButton(editor, "Close", 80, function() editor:Hide() end)
     close:SetPoint("BOTTOMRIGHT", -16, 12)
 
@@ -301,7 +405,15 @@ local function CreateRuleEditor(db, OnRulesChanged)
             if options then
                 row.label:SetText(entry.name)
             else
-                row.label:SetText(C_Spell.GetSpellName(spellID) or ("Spell ID " .. spellID))
+                local label = spellLabels[spellID]
+                if not label then
+                    label = C_Spell.GetSpellName(spellID) or ("Spell ID " .. spellID)
+                    local subtext = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(spellID)
+                    if subtext and subtext ~= "" then
+                        label = label .. " (" .. subtext .. ")"
+                    end
+                end
+                row.label:SetText(label)
                 row.enabled:SetChecked(entry.enabled)
                 SetSwatch(row.swatch, entry.color)
                 row.combat:Update()
@@ -314,13 +426,23 @@ local function CreateRuleEditor(db, OnRulesChanged)
             rows[index]:Hide()
         end
 
+        headings:SetShown(not options and #rules > 0)
+        highestRank:SetShown(options ~= nil)
         if options then
+            highestRank:SetChecked(db.highestSpellRankOnly)
             title:SetText("Add Spell")
-            hint:SetText(#options > 0 and "Choose a spell from your spellbook." or "No additional ranged spells found.")
-            action:SetText("Back")
+            if #options > 0 then
+                hint:SetText("Add spells from your spellbook, then select Done.")
+            elseif db.highestSpellRankOnly then
+                hint:SetText("No matching spells. Uncheck Highest known rank only to see any lower ranks.")
+            else
+                hint:SetText("No more ranged spells to add. Select Done to edit your rules.")
+            end
+            action:SetText("Done")
         else
             title:SetText("Spell Rules")
-            hint:SetText(#rules > 0 and "Highest priority first. Check a rule to enable it." or "No rules. Add a spell to show the indicator.")
+            hint:SetText(#rules > 0 and "The first enabled spell in range that matches your combat state sets the color."
+                or "No rules yet. Use Add Spell to choose a spell you know.")
             action:SetText("Add Spell")
         end
 
@@ -337,6 +459,7 @@ local function CreateRuleEditor(db, OnRulesChanged)
 
     editor:SetScript("OnShow", function()
         options = nil
+        RefreshSpellbook()
         Refresh(0)
     end)
     editor:SetScript("OnHide", function(self)
@@ -346,18 +469,26 @@ local function CreateRuleEditor(db, OnRulesChanged)
 end
 
 -- Settings
-function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged)
+function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged, OnDisplayModeChanged)
     local defaults = addon.defaults
     local category, layout =
-    Settings.RegisterVerticalLayoutCategory("MinimalRange")
+        Settings.RegisterVerticalLayoutCategory("MinimalRange")
+
+    local preview, RefreshPreview
+    local function UpdatePreview()
+        if preview and preview:IsVisible() then
+            RefreshPreview()
+        end
+    end
 
     local function OnSettingChanged()
         ApplyAppearance()
         UpdateRange()
+        UpdatePreview()
     end
 
     -- Helper for registering settings
-    local function RegisterSetting(key, name)
+    local function RegisterSetting(key, name, OnChanged)
         local setting = Settings.RegisterAddOnSetting(
             category,
             "MinimalRange_" .. key,
@@ -368,7 +499,7 @@ function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged
             defaults[key]
         )
 
-        setting:SetValueChangedCallback(OnSettingChanged)
+        setting:SetValueChangedCallback(OnChanged or OnSettingChanged)
 
         return setting
     end
@@ -377,18 +508,58 @@ function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged
     Settings.CreateCheckbox(
         category,
         RegisterSetting("enabled", "Enable indicator"),
-        "Show the range indicator next to your target."
+        "Show range indicators on eligible nameplates."
     )
+
+    local displayMode = RegisterSetting("displayMode", "Display Mode", OnDisplayModeChanged)
+    local displayModeInitializer = Settings.CreateDropdown(
+        category,
+        displayMode,
+        function()
+            local modes = Settings.CreateControlTextContainer()
+            modes:Add("target", "Target only", "Show the indicator on your selected target if a spell applies.")
+            modes:Add("all", "Target + other attackable units", "Show indicators on your target (including friendlies) and other attackable units.")
+            modes:Add("untargeted", "Untargeted attackable units", "Show indicators on attackable units other than your target.")
+            return modes:GetData()
+        end,
+        "Choose your target only, your target plus other attackable units, or only attackable units you aren't targeting."
+    )
+
+    local neutralInitializer = Settings.CreateCheckbox(
+        category,
+        RegisterSetting("includeUntargetedNeutrals", "Include untargeted neutral mobs", UpdateRange),
+        "Show indicators on attackable neutral mobs you aren't targeting. Not used in Target only mode."
+    )
+    neutralInitializer:SetParentInitializer(displayModeInitializer, function()
+        return displayMode:GetValue() ~= "target"
+    end)
 
     local editor
     layout:AddInitializer(CreateSettingsButtonInitializer(
         "Spell rules",
         "Manage Spell Rules",
         function()
-            editor = editor or CreateRuleEditor(db, OnRulesChanged)
+            editor = editor or CreateRuleEditor(db, function()
+                OnRulesChanged()
+                UpdatePreview()
+            end)
             editor:Show()
         end,
-        "Choose which spells to track and set their priority and colors.",
+        "Start by adding a spell you know, then select a unit with a visible nameplate. The first enabled spell in range that matches your combat state sets the color.",
+        true
+    ))
+
+    layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Appearance"))
+    layout:AddInitializer(CreateSettingsButtonInitializer(
+        "Indicator preview",
+        "Preview indicator",
+        function()
+            if not preview then
+                preview, RefreshPreview = CreateIndicatorPreview(SettingsPanel, db)
+            end
+            preview:Show()
+        end,
+        "Preview size, offsets, and colors without needing a target. The in-range sample uses the first enabled rule, or white if none are enabled.",
         true
     ))
 
@@ -437,24 +608,23 @@ function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged
         -40, 40, 1,
         "Vertical distance from the nameplate."
     )
-    local function AddColorPicker(key, name, tooltip)
-        local initializer = CreateSettingsButtonInitializer(
-            name,
-            "Choose color",
-            function()
-                OpenColorPicker(db, key, UpdateRange)
-            end,
-            tooltip,
-            true
-        )
-
-        layout:AddInitializer(initializer)
+    local function ToHex(color)
+        return CreateColor(color[1], color[2], color[3], 1):GenerateHexColor()
     end
 
-    AddColorPicker(
-        "outOfRangeColor",
-        "Out-of-range color",
-        "Indicator color when the target is outside range."
+    local outOfRangeColor = Settings.RegisterProxySetting(
+        category, "MinimalRange_outOfRangeColor", "string", "Out-of-range color",
+        ToHex(defaults.outOfRangeColor),
+        function() return ToHex(db.outOfRangeColor) end,
+        function(value)
+            db.outOfRangeColor = {CreateColorFromHexString(value):GetRGB()}
+            UpdateRange()
+            UpdatePreview()
+        end
+    )
+    Settings.CreateColorSwatch(
+        category, outOfRangeColor,
+        "Shown when at least one spell can be checked but none are in range. If no spell returns a usable result, no indicator is shown."
     )
     Settings.RegisterAddOnCategory(category)
 
