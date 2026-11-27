@@ -14,17 +14,10 @@ local function CreatePreview(db)
 
     local function CreateSample(x, label)
         local caption = plane:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-        caption:SetPoint("BOTTOM", plane, "CENTER", x, 90)
         caption:SetText(label)
 
-        local name = plane:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-        name:SetPoint("BOTTOM", plane, "CENTER", x, 76)
-        name:SetText("Training Dummy")
-
-        -- Anchor directly to the visible bar. The text sits above the full
-        -- vertical reach of a 40-unit indicator with a 40-unit offset.
         local bar = plane:CreateTexture(nil, "BACKGROUND")
-        bar:SetPoint("CENTER", plane, "CENTER", x, -13)
+        bar:SetPoint("CENTER", plane, "CENTER", x, 0)
         bar:SetSize(100, 12)
         bar:SetColorTexture(0.17, 0.17, 0.17, 1)
 
@@ -36,7 +29,7 @@ local function CreatePreview(db)
         local frame = CreateFrame("Frame", nil, plane)
         local texture = frame:CreateTexture(nil, "ARTWORK")
         texture:SetAllPoints(frame)
-        return {frame = frame, texture = texture, plate = bar}
+        return {frame = frame, texture = texture, plate = bar, caption = caption}
     end
 
     local inRange = CreateSample(-107, "In range")
@@ -51,6 +44,35 @@ local function CreatePreview(db)
         if plane:GetScale() ~= scale then
             plane:SetScale(scale)
         end
+
+        -- Keep the captions next to the bars, on the side with more room.
+        -- Move both samples together only when the indicator needs extra space.
+        local bottom, top = db.offsetY - db.height / 2, db.offsetY + db.height / 2
+        if db.anchor == "top" then
+            bottom, top = db.offsetY + 6, db.offsetY + 6 + db.height
+        elseif db.anchor == "bottom" then
+            bottom, top = db.offsetY - 6 - db.height, db.offsetY - 6
+        end
+        local captionBelow = top > 10 and top > -bottom
+        local point, relativePoint = "BOTTOM", "TOP"
+        local offset = math.max(0, top - 6) + 4
+        local captionHeight = math.max(inRange.caption:GetStringHeight(), outOfRange.caption:GetStringHeight())
+        if captionBelow then
+            point, relativePoint = "TOP", "BOTTOM"
+            offset = -math.max(0, -bottom - 6) - 4
+            bottom = -6 + offset - captionHeight
+        else
+            top = 6 + offset + captionHeight
+        end
+        for _, sample in ipairs({inRange, outOfRange}) do
+            sample.caption:ClearAllPoints()
+            sample.caption:SetPoint(point, sample.plate, relativePoint, 0, offset)
+        end
+        bottom, top = math.min(bottom, -6), math.max(top, 6)
+        local halfHeight = math.max(preview:GetHeight() / (2 * scale) - 4, (top - bottom) / 2)
+        local shift = math.max(-halfHeight - bottom, math.min(0, halfHeight - top))
+        plane:SetPoint("CENTER", preview, "CENTER", 0, shift)
+
         local inRangeColor = defaultColor
         for _, rule in ipairs(db.spellRules) do
             if rule.enabled then
@@ -109,8 +131,8 @@ function ui.RegisterAppearance(category, layout, db, OnAppearanceChanged)
     AddDropdown("shape", "Shape", {
         {"rectangle", "Rectangle"}, {"ellipse", "Ellipse"}, {"diamond", "Diamond"},
     }, "Choose the indicator shape. Width and height stay the same.")
-    AddSlider("width", "Indicator width", 2, 40, "Width of the range indicator.")
-    AddSlider("height", "Indicator height", 2, 40, "Height of the range indicator.")
+    AddSlider("width", "Width", 2, 40, "Width of the range indicator.")
+    AddSlider("height", "Height", 2, 40, "Height of the range indicator.")
     AddDropdown("anchor", "Anchor", {
         {"left", "Left"}, {"right", "Right"}, {"top", "Top"}, {"bottom", "Bottom"},
     }, "Choose which side of the nameplate the indicator attaches to.")
