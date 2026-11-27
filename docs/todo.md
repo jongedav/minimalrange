@@ -12,3 +12,5 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 
 ## Ideas
 - Blizzard styled indicator, matching default Nameplates
+- Per spell setting for target only or all nameplates
+- Party only visibility
