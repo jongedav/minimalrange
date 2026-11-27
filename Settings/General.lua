@@ -1,14 +1,14 @@
 local _, addon = ...
 local ui = addon.Settings
 
-function ui.RegisterGeneral(category, db, UpdateRange, OnDisplayModeChanged)
+function ui.RegisterGeneral(category, accountDB, characterDB, UpdateRange, OnDisplayModeChanged)
     Settings.CreateCheckbox(
         category,
-        ui.RegisterSetting(category, db, "enabled", "Enable indicator", UpdateRange),
+        ui.RegisterSetting(category, characterDB, "enabled", "Enable indicator", UpdateRange, addon.DEFAULT_ENABLED),
         "Show range indicators on eligible nameplates."
     )
 
-    local displayMode = ui.RegisterSetting(category, db, "displayMode", "Display mode", OnDisplayModeChanged)
+    local displayMode = ui.RegisterSetting(category, accountDB, "displayMode", "Display mode", OnDisplayModeChanged)
     local displayModeInitializer = Settings.CreateDropdown(
         category,
         displayMode,
@@ -24,7 +24,7 @@ function ui.RegisterGeneral(category, db, UpdateRange, OnDisplayModeChanged)
 
     local neutralInitializer = Settings.CreateCheckbox(
         category,
-        ui.RegisterSetting(category, db, "includeUntargetedNeutrals", "Include untargeted neutral mobs", UpdateRange),
+        ui.RegisterSetting(category, accountDB, "includeUntargetedNeutrals", "Include untargeted neutral mobs", UpdateRange),
         "Show indicators on attackable neutral mobs you aren't targeting. Not used in Target only mode."
     )
     neutralInitializer:SetParentInitializer(displayModeInitializer, function()

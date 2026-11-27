@@ -2,7 +2,7 @@ local ADDON_NAME, addon = ...
 
 local display = addon.Display
 local nameplates = addon.Nameplates
-local db
+local accountDB, characterDB
 local inCombat
 local eligibleRules = {}
 local indicators = {}
@@ -10,7 +10,7 @@ local ticker
 
 local function RebuildEligibleRules()
     local count = 0
-    for _, rule in ipairs(db.spellRules) do
+    for _, rule in ipairs(characterDB.spellRules) do
         if rule.enabled and (
             rule.combat == "always"
             or (rule.combat == "in_combat" and inCombat)
@@ -27,7 +27,7 @@ end
 
 local function ApplyAppearance()
     for _, indicator in pairs(indicators) do
-        display.ApplyAppearance(indicator, db)
+        display.ApplyAppearance(indicator, accountDB)
     end
 end
 
@@ -41,12 +41,12 @@ end
 
 local function RefreshUnit(unit, plate, targetPlate, evaluate)
     local isTarget = plate == targetPlate
-    if db.displayMode == "target" then
+    if accountDB.displayMode == "target" then
         if not isTarget then
             ReleaseIndicator(unit)
             return
         end
-    elseif db.displayMode == "untargeted" and not nameplates.IsUntargeted(unit, plate, targetPlate) then
+    elseif accountDB.displayMode == "untargeted" and not nameplates.IsUntargeted(unit, plate, targetPlate) then
         ReleaseIndicator(unit)
         return
     end
@@ -60,7 +60,7 @@ local function RefreshUnit(unit, plate, targetPlate, evaluate)
         return
     end
 
-    if not isTarget and not db.includeUntargetedNeutrals and not nameplates.IsNonNeutral(unit)
+    if not isTarget and not accountDB.includeUntargetedNeutrals and not nameplates.IsNonNeutral(unit)
     then
         ReleaseIndicator(unit)
         return
@@ -68,12 +68,12 @@ local function RefreshUnit(unit, plate, targetPlate, evaluate)
 
     local indicator = indicators[unit]
     if not indicator then
-        indicator = display.Acquire(unit, plate, db)
+        indicator = display.Acquire(unit, plate, accountDB)
         indicators[unit] = indicator
         evaluate = true
     end
     if evaluate then
-        display.SetColor(indicator, addon.GetRangeColor(rangeUnit, eligibleRules, db.outOfRangeColor))
+        display.SetColor(indicator, addon.GetRangeColor(rangeUnit, eligibleRules, accountDB.outOfRangeColor))
     end
 end
 
@@ -91,7 +91,7 @@ local function UpdateTicker()
 end
 
 local function CanEvaluate()
-    return db.enabled and #eligibleRules > 0
+    return characterDB.enabled and #eligibleRules > 0
 end
 
 local function ReconcileIndicators(evaluate)
@@ -103,13 +103,13 @@ local function ReconcileIndicators(evaluate)
         local targetPlate = nameplates.GetPlate("target")
         for unit, indicator in pairs(indicators) do
             if nameplates.active[unit] ~= indicator.plate
-                or (db.displayMode == "target" and indicator.plate ~= targetPlate)
+                or (accountDB.displayMode == "target" and indicator.plate ~= targetPlate)
             then
                 ReleaseIndicator(unit)
             end
         end
 
-        if db.displayMode == "target" then
+        if accountDB.displayMode == "target" then
             local unit = nameplates.GetUnit(targetPlate)
             if unit then
                 RefreshUnit(unit, targetPlate, targetPlate, evaluate)
@@ -159,10 +159,10 @@ local function SetCombatState(newState)
 end
 
 local function Initialize()
-    db = addon.InitializeDB()
+    accountDB, characterDB = addon.InitializeDB()
     inCombat = not not UnitAffectingCombat("player")
     RebuildEligibleRules()
-    addon.RegisterSettings(db, ApplyAppearance, RefreshIndicators, OnRulesChanged, OnDisplayModeChanged)
+    addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, RefreshIndicators, OnRulesChanged, OnDisplayModeChanged)
 
     OnDisplayModeChanged()
 end

@@ -1,6 +1,6 @@
 <Ui xmlns="http://www.blizzard.com/wow/ui/">
     <Frame name="MinimalRangeSpellRulesSectionTemplate" mixin="MinimalRangeSettingsSectionMixin" virtual="true">
-        <Size y="286"/>
+        <Size y="303"/>
     </Frame>
     <Frame name="MinimalRangePreviewSectionTemplate" mixin="MinimalRangeSettingsSectionMixin" virtual="true">
         <Size y="144"/>

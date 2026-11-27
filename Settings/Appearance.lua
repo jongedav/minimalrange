@@ -2,7 +2,7 @@ local _, addon = ...
 local ui = addon.Settings
 local display = addon.Display
 
-local function CreatePreview(db)
+local function CreatePreview(accountDB, spellRules)
     local preview = CreateFrame("Frame")
     preview:SetClipsChildren(true)
     preview:Hide()
@@ -47,11 +47,11 @@ local function CreatePreview(db)
 
         -- Keep the captions next to the bars, on the side with more room.
         -- Move both samples together only when the indicator needs extra space.
-        local bottom, top = db.offsetY - db.height / 2, db.offsetY + db.height / 2
-        if db.anchor == "top" then
-            bottom, top = db.offsetY + 6, db.offsetY + 6 + db.height
-        elseif db.anchor == "bottom" then
-            bottom, top = db.offsetY - 6 - db.height, db.offsetY - 6
+        local bottom, top = accountDB.offsetY - accountDB.height / 2, accountDB.offsetY + accountDB.height / 2
+        if accountDB.anchor == "top" then
+            bottom, top = accountDB.offsetY + 6, accountDB.offsetY + 6 + accountDB.height
+        elseif accountDB.anchor == "bottom" then
+            bottom, top = accountDB.offsetY - 6 - accountDB.height, accountDB.offsetY - 6
         end
         local captionBelow = top > 10 and top > -bottom
         local point, relativePoint = "BOTTOM", "TOP"
@@ -74,16 +74,16 @@ local function CreatePreview(db)
         plane:SetPoint("CENTER", preview, "CENTER", 0, shift)
 
         local inRangeColor = defaultColor
-        for _, rule in ipairs(db.spellRules) do
+        for _, rule in ipairs(spellRules) do
             if rule.enabled then
                 inRangeColor = rule.color
                 break
             end
         end
-        display.ApplyAppearance(inRange, db)
-        display.ApplyAppearance(outOfRange, db)
+        display.ApplyAppearance(inRange, accountDB)
+        display.ApplyAppearance(outOfRange, accountDB)
         display.SetColor(inRange, inRangeColor)
-        display.SetColor(outOfRange, db.outOfRangeColor)
+        display.SetColor(outOfRange, accountDB.outOfRangeColor)
     end
 
     preview:SetScript("OnShow", function(self)
@@ -97,9 +97,9 @@ local function CreatePreview(db)
     return preview, UpdatePreview
 end
 
-function ui.RegisterAppearance(category, layout, db, OnAppearanceChanged)
+function ui.RegisterAppearance(category, layout, accountDB, characterDB, OnAppearanceChanged)
     layout:AddInitializer(CreateSettingsListSectionHeaderInitializer("Indicator preview"))
-    local preview, UpdatePreview = CreatePreview(db)
+    local preview, UpdatePreview = CreatePreview(accountDB, characterDB.spellRules)
     layout:AddInitializer(Settings.CreateElementInitializer("MinimalRangePreviewSectionTemplate", {
         name = "Indicator preview",
         content = preview,
@@ -111,7 +111,7 @@ function ui.RegisterAppearance(category, layout, db, OnAppearanceChanged)
     end
 
     local function AddDropdown(key, name, choices, tooltip)
-        local setting = ui.RegisterSetting(category, db, key, name, OnChanged)
+        local setting = ui.RegisterSetting(category, accountDB, key, name, OnChanged)
         Settings.CreateDropdown(category, setting, function()
             local options = Settings.CreateControlTextContainer()
             for _, choice in ipairs(choices) do
@@ -122,7 +122,7 @@ function ui.RegisterAppearance(category, layout, db, OnAppearanceChanged)
     end
 
     local function AddSlider(key, name, min, max, tooltip, formatValue)
-        local setting = ui.RegisterSetting(category, db, key, name, OnChanged)
+        local setting = ui.RegisterSetting(category, accountDB, key, name, OnChanged)
         local options = Settings.CreateSliderOptions(min, max, 1)
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, formatValue)
         Settings.CreateSlider(category, setting, options, tooltip)

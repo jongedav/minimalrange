@@ -1,10 +1,9 @@
 local _, addon = ...
 
 addon.UPDATE_INTERVAL = 0.25
-addon.DEFAULT_SPELL_ID = 100 -- Charge
+addon.DEFAULT_ENABLED = true
 
 local defaults = {
-    enabled = true,
     displayMode = "target",
     includeUntargetedNeutrals = true,
     highestSpellRankOnly = true,
@@ -32,27 +31,41 @@ end
 
 function addon.InitializeDB()
     MinimalRangeDB = MinimalRangeDB or {}
-    local db = MinimalRangeDB
+    local accountDB = MinimalRangeDB
+    local characterDB = MinimalRangeCharacterDB
 
-    -- Fill missing settings with defaults
+    -- Only the first character loaded can claim the old account-wide rules.
+    -- Keep the original fields untouched as a backup, including empty lists.
+    if not accountDB.characterSettingsMigrated then
+        if characterDB == nil then
+            characterDB = {enabled = accountDB.enabled}
+            if accountDB.spellRules ~= nil then
+                characterDB.spellRules = CopyTable(accountDB.spellRules)
+            elseif accountDB.spellID ~= nil then
+                characterDB.spellRules = {addon.NewSpellRule(accountDB.spellID, accountDB.inRangeColor)}
+            end
+        end
+        accountDB.characterSettingsMigrated = true
+    end
+
     for key, value in pairs(defaults) do
-        if db[key] == nil then
-            db[key] = type(value) == "table" and CopyTable(value) or value
+        if accountDB[key] == nil then
+            accountDB[key] = type(value) == "table" and CopyTable(value) or value
         end
     end
 
-    -- An existing empty list is intentional; don't restore a removed rule.
-    if db.spellRules == nil then
-        db.spellRules = {addon.NewSpellRule(db.spellID or addon.DEFAULT_SPELL_ID, db.inRangeColor)}
-        db.spellID = nil
-        db.inRangeColor = nil
+    characterDB = characterDB or {}
+    if characterDB.enabled == nil then
+        characterDB.enabled = addon.DEFAULT_ENABLED
     end
+    characterDB.spellRules = characterDB.spellRules or {}
 
-    for _, rule in ipairs(db.spellRules) do
+    for _, rule in ipairs(characterDB.spellRules) do
         if rule.combat == nil then
             rule.combat = "always"
         end
     end
 
-    return db
+    MinimalRangeCharacterDB = characterDB
+    return accountDB, characterDB
 end

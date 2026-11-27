@@ -112,22 +112,25 @@ local function SetSwatch(swatch, color)
     swatch:SetColorTexture(color[1], color[2], color[3], 1)
 end
 
-local function CreateRuleEditor(editor, db, rankSetting, OnRulesChanged)
-    local rules = db.spellRules
+local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
+    local description = editor:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    description:SetPoint("TOPLEFT", 12, -2)
+    description:SetText("Spell rules are saved separately for each character.")
+
     local explanation = editor:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    explanation:SetPoint("TOPLEFT", 12, -2)
-    explanation:SetPoint("TOPRIGHT", -36, -2)
+    explanation:SetPoint("TOPLEFT", 12, -19)
+    explanation:SetPoint("TOPRIGHT", -36, -19)
     explanation:SetJustifyH("LEFT")
     local hint = editor:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-    hint:SetPoint("TOPLEFT", 12, -60)
-    hint:SetPoint("TOPRIGHT", -36, -60)
+    hint:SetPoint("TOPLEFT", 12, -77)
+    hint:SetPoint("TOPRIGHT", -36, -77)
     hint:SetJustifyH("LEFT")
 
     local viewport = 204
     local rowHeight = 34
     local scroll = CreateFrame("ScrollFrame", nil, editor)
-    scroll:SetPoint("TOPLEFT", 12, -80)
-    scroll:SetPoint("TOPRIGHT", -36, -80)
+    scroll:SetPoint("TOPLEFT", 12, -97)
+    scroll:SetPoint("TOPRIGHT", -36, -97)
     scroll:SetHeight(viewport)
     scroll:EnableMouseWheel(true)
 
@@ -164,7 +167,7 @@ local function CreateRuleEditor(editor, db, rankSetting, OnRulesChanged)
     local function FilterSpellOptions()
         options = {}
         for _, spell in ipairs(spellbook) do
-            if (not db.highestSpellRankOnly or not spell.lowRank) and not HasSpell(rules, spell.id) then
+            if (not rankSetting:GetValue() or not spell.lowRank) and not HasSpell(rules, spell.id) then
                 options[#options + 1] = spell
             end
         end
@@ -336,7 +339,7 @@ local function CreateRuleEditor(editor, db, rankSetting, OnRulesChanged)
             Refresh(0)
         end
     end)
-    action:SetPoint("TOPLEFT", 12, -32)
+    action:SetPoint("TOPLEFT", 12, -49)
 
     local highestRank = CreateFrame("CheckButton", nil, editor, "UICheckButtonTemplate")
     highestRank:SetPoint("LEFT", action, "RIGHT", 16, 0)
@@ -393,11 +396,11 @@ local function CreateRuleEditor(editor, db, rankSetting, OnRulesChanged)
         headings:SetShown(not options and #rules > 0)
         highestRank:SetShown(options ~= nil)
         if options then
-            highestRank:SetChecked(db.highestSpellRankOnly)
+            highestRank:SetChecked(rankSetting:GetValue())
             explanation:SetText("Add spells from your spellbook, then select Done.")
             if #options > 0 then
                 hint:SetText("")
-            elseif db.highestSpellRankOnly then
+            elseif rankSetting:GetValue() then
                 hint:SetText("No matching spells. Uncheck Highest known rank only to see any lower ranks.")
             else
                 hint:SetText("No more ranged spells to add. Select Done to edit your rules.")
@@ -427,13 +430,13 @@ local function CreateRuleEditor(editor, db, rankSetting, OnRulesChanged)
     return ShowRuleList
 end
 
-function ui.RegisterSpellRules(category, layout, db, OnRulesChanged, OnFallbackChanged)
+function ui.RegisterSpellRules(category, layout, accountDB, characterDB, OnRulesChanged, OnFallbackChanged)
     local editor = CreateFrame("Frame")
     editor:Hide()
     -- The rank filter lives beside Add Spell, but is still registered so
     -- Blizzard's Defaults button resets it alongside the fallback color.
-    local rankSetting = ui.RegisterSetting(category, db, "highestSpellRankOnly", "Highest known rank only")
-    local ShowRuleList = CreateRuleEditor(editor, db, rankSetting, OnRulesChanged)
+    local rankSetting = ui.RegisterSetting(category, accountDB, "highestSpellRankOnly", "Highest known rank only")
+    local ShowRuleList = CreateRuleEditor(editor, characterDB.spellRules, rankSetting, OnRulesChanged)
     layout:AddInitializer(Settings.CreateElementInitializer("MinimalRangeSpellRulesSectionTemplate", {
         name = "Spell priority",
         content = editor,
@@ -447,9 +450,9 @@ function ui.RegisterSpellRules(category, layout, db, OnRulesChanged, OnFallbackC
     local defaultHex = ToHex(defaultColor)
     local outOfRangeColor = Settings.RegisterProxySetting(
         category, "MinimalRange_outOfRangeColor", "string", "Out-of-range color", defaultHex,
-        function() return ToHex(db.outOfRangeColor) end,
+        function() return ToHex(accountDB.outOfRangeColor) end,
         function(value)
-            db.outOfRangeColor = {CreateColorFromHexString(value):GetRGB()}
+            accountDB.outOfRangeColor = {CreateColorFromHexString(value):GetRGB()}
             OnFallbackChanged()
         end
     )
@@ -461,9 +464,8 @@ function ui.RegisterSpellRules(category, layout, db, OnRulesChanged, OnFallbackC
     -- The spell array isn't a native setting. Reset it in place so the
     -- editor and live range logic keep referencing the same table.
     local function ResetRules()
-        wipe(db.spellRules)
-        db.spellRules[1] = addon.NewSpellRule(addon.DEFAULT_SPELL_ID)
-        db.outOfRangeColor = CopyTable(defaultColor)
+        wipe(characterDB.spellRules)
+        accountDB.outOfRangeColor = CopyTable(defaultColor)
         if editor:IsVisible() then
             ShowRuleList()
         end

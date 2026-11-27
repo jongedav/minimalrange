@@ -3,8 +3,10 @@ local _, addon = ...
 local ui = {}
 addon.Settings = ui
 
-function ui.RegisterSetting(category, db, key, name, OnChanged)
-    local default = addon.defaults[key]
+function ui.RegisterSetting(category, db, key, name, OnChanged, default)
+    if default == nil then
+        default = addon.defaults[key]
+    end
     local setting = Settings.RegisterAddOnSetting(
         category, "MinimalRange_" .. key, key, db, type(default), name, default
     )
@@ -37,18 +39,18 @@ function MinimalRangeSettingsSectionMixin:Release()
     end
 end
 
-function addon.RegisterSettings(db, ApplyAppearance, UpdateRange, OnRulesChanged, OnDisplayModeChanged)
+function addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, UpdateRange, OnRulesChanged, OnDisplayModeChanged)
     local root = Settings.RegisterVerticalLayoutCategory("MinimalRange")
-    ui.RegisterGeneral(root, db, UpdateRange, OnDisplayModeChanged)
+    ui.RegisterGeneral(root, accountDB, characterDB, UpdateRange, OnDisplayModeChanged)
 
     local spellRules, spellLayout = Settings.RegisterVerticalLayoutSubcategory(root, "Spell Rules")
     local appearance, appearanceLayout = Settings.RegisterVerticalLayoutSubcategory(root, "Appearance")
 
-    local UpdatePreview = ui.RegisterAppearance(appearance, appearanceLayout, db, function()
+    local UpdatePreview = ui.RegisterAppearance(appearance, appearanceLayout, accountDB, characterDB, function()
         ApplyAppearance()
         UpdateRange()
     end)
-    ui.RegisterSpellRules(spellRules, spellLayout, db, function()
+    ui.RegisterSpellRules(spellRules, spellLayout, accountDB, characterDB, function()
         OnRulesChanged()
         UpdatePreview()
     end, function()
