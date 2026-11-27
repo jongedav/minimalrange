@@ -1,0 +1,18 @@
+package-as: MinimalRange
+enable-nolib-creation: no
+
+ignore:
+  - .github
+  - .gitignore
+  - .wowluarc.json
+  - .zed
+  - .vscode
+  - .idea
+  - .release
+  - build
+  - dist
+  - AGENTS.md
+  - CLAUDE.md
+  - tests
+  - docs
+  - README.md

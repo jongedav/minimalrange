@@ -1,0 +1,66 @@
+name: Package MinimalRange
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+'
+      # Keep 0.0.x milestones internal, except for the 0.0.9 beta series.
+      - '!v0.0.*'
+      - 'v0.0.9-beta.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.deleted == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build test ZIP without publishing
+        if: github.event_name == 'workflow_dispatch'
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: -d -g forever
+          pandoc: 'false'
+
+      - name: Upload test ZIP
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: MinimalRange-test
+          path: .release/MinimalRange-*.zip
+          include-hidden-files: true
+          if-no-files-found: error
+
+      - name: Publish annotated tag to CurseForge
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: |
+          if [[ "$(git cat-file -t "$GITHUB_REF")" != tag ]]; then
+            echo "::error::Use an annotated release tag (git tag -a)."
+            exit 1
+          fi
+          if ! grep -Eq '^## X-Curse-Project-ID:[[:blank:]]*[1-9][0-9]*[[:space:]]*$' MinimalRange.toc; then
+            echo "::error::Add the numerical CurseForge project ID as X-Curse-Project-ID in MinimalRange.toc."
+            exit 1
+          fi
+          if [[ -z "$CF_API_TOKEN" ]]; then
+            echo "::error::Set the CF_API_TOKEN repository secret before publishing."
+            exit 1
+          fi
+
+          # Use the same pinned upstream packager as the dry build. Running
+          # its CLI here keeps the token check inside the publishing step.
+          curl -fsSL --retry 3 \
+            https://raw.githubusercontent.com/BigWigsMods/packager/01e8631a69c69d7654c788d152630d5fed9e3812/release.sh \
+            -o "$RUNNER_TEMP/bigwigs-release.sh"
+          bash "$RUNNER_TEMP/bigwigs-release.sh" -g forever -w 0 -a 0
