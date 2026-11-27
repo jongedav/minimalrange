@@ -186,8 +186,8 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
     AddHeading("Color", -206)
     AddHeading("Combat", -123)
 
-    local function RulesChanged(position)
-        Refresh(position)
+    local function RulesChanged()
+        Refresh()
         OnRulesChanged()
     end
 
@@ -215,10 +215,10 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
         return row
     end
 
-    local function SetTooltip(frame, text, anchor)
+    local function SetTooltip(frame, text)
         frame:EnableMouseMotion(true)
         frame:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, anchor or "ANCHOR_RIGHT")
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(type(text) == "function" and text() or text)
             GameTooltip:Show()
         end)

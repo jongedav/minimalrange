@@ -72,9 +72,9 @@ function display.ApplyAppearance(indicator, db)
     end
 end
 
-function display.Acquire(unit, plate, db)
+function display.Acquire(_, plate, db)
     local indicator = table.remove(pool) or CreateIndicator()
-    indicator.unit, indicator.plate = unit, plate
+    indicator.plate = plate
     display.ApplyAppearance(indicator, db)
     return indicator
 end
@@ -101,7 +101,7 @@ end
 function display.Release(indicator)
     display.SetColor(indicator, nil)
     indicator.frame:ClearAllPoints()
-    indicator.unit, indicator.plate, indicator.anchor = nil, nil, nil
+    indicator.plate, indicator.anchor = nil, nil
     indicator.r, indicator.g, indicator.b = nil, nil, nil
     pool[#pool + 1] = indicator
 end
