@@ -12,5 +12,6 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 
 ## Ideas
 - Blizzard styled indicator, matching default Nameplates
-- Per spell setting for target only or all nameplates
-- Party only visibility
+- Per spell visiblity override (target only or all nameplates)
+- New visibility option - Party Only
+- Border colors either fixed or reactive (cooldown, stance etc.)
