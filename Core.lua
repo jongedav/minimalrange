@@ -39,29 +39,30 @@ local function ReleaseIndicator(unit)
     end
 end
 
+local function IsEligible(unit, plate, targetPlate, rangeUnit, isTarget)
+    if not nameplates.IsLivingUnit(rangeUnit, plate) then
+        return
+    end
+    local relationship = nameplates.GetRelationship(rangeUnit)
+    local mode
+    if relationship == "hostile" then
+        mode = accountDB.hostileDisplayMode
+    elseif relationship == "friendly" then
+        mode = accountDB.friendlyDisplayMode
+    else
+        return
+    end
+    local matchesMode = mode == "all"
+        or (mode == "target" and isTarget)
+        or (mode == "untargeted" and nameplates.IsUntargeted(unit, plate, targetPlate))
+    return matchesMode and (relationship ~= "hostile" or isTarget
+        or accountDB.includeUntargetedNeutrals or nameplates.IsNonNeutral(unit))
+end
+
 local function RefreshUnit(unit, plate, targetPlate, evaluate)
     local isTarget = plate == targetPlate
-    if accountDB.displayMode == "target" then
-        if not isTarget then
-            ReleaseIndicator(unit)
-            return
-        end
-    elseif accountDB.displayMode == "untargeted" and not nameplates.IsUntargeted(unit, plate, targetPlate) then
-        ReleaseIndicator(unit)
-        return
-    end
-
-    -- Spell range determines applicability for the selected target, including heals.
     local rangeUnit = isTarget and "target" or unit
-    if not nameplates.IsLivingUnit(rangeUnit, plate)
-        or (not isTarget and not nameplates.IsAttackable(unit))
-    then
-        ReleaseIndicator(unit)
-        return
-    end
-
-    if not isTarget and not accountDB.includeUntargetedNeutrals and not nameplates.IsNonNeutral(unit)
-    then
+    if not IsEligible(unit, plate, targetPlate, rangeUnit, isTarget) then
         ReleaseIndicator(unit)
         return
     end
@@ -92,6 +93,11 @@ end
 
 local function CanEvaluate()
     return characterDB.enabled and #eligibleRules > 0
+        and (accountDB.hostileDisplayMode ~= "disabled" or accountDB.friendlyDisplayMode ~= "disabled")
+end
+
+local function ShowsUntargeted(mode)
+    return mode == "all" or mode == "untargeted"
 end
 
 local function ReconcileIndicators(evaluate)
@@ -101,15 +107,17 @@ local function ReconcileIndicators(evaluate)
         end
     else
         local targetPlate = nameplates.GetPlate("target")
+        local showsUntargeted = ShowsUntargeted(accountDB.hostileDisplayMode)
+            or ShowsUntargeted(accountDB.friendlyDisplayMode)
         for unit, indicator in pairs(indicators) do
             if nameplates.active[unit] ~= indicator.plate
-                or (accountDB.displayMode == "target" and indicator.plate ~= targetPlate)
+                or (not showsUntargeted and indicator.plate ~= targetPlate)
             then
                 ReleaseIndicator(unit)
             end
         end
 
-        if accountDB.displayMode == "target" then
+        if not showsUntargeted then
             local unit = nameplates.GetUnit(targetPlate)
             if unit then
                 RefreshUnit(unit, targetPlate, targetPlate, evaluate)
@@ -132,7 +140,7 @@ local function OnDisplayModeChanged()
     RefreshIndicators()
 end
 
-local function OnUnitStateChanged(eventUnit)
+local function OnUnitStateChanged(eventUnit, evaluate)
     if not CanEvaluate() then
         return
     end
@@ -140,7 +148,7 @@ local function OnUnitStateChanged(eventUnit)
     if unit then
         -- Health events may be frequent. Only evaluate range if the plate just
         -- became eligible; otherwise the ticker handles its range updates.
-        RefreshUnit(unit, nameplates.active[unit], nameplates.GetPlate("target"), false)
+        RefreshUnit(unit, nameplates.active[unit], nameplates.GetPlate("target"), evaluate)
         UpdateTicker()
     end
 end
@@ -208,6 +216,6 @@ events:SetScript("OnEvent", function(self, event, arg)
     elseif event == "UNIT_FACTION" and (not issecretvalue or not issecretvalue(arg)) and arg == "player" then
         RefreshIndicators()
     elseif event == "UNIT_FLAGS" or event == "UNIT_FACTION" or event == "UNIT_HEALTH" then
-        OnUnitStateChanged(arg)
+        OnUnitStateChanged(arg, event ~= "UNIT_HEALTH")
     end
 end)

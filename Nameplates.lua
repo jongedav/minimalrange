@@ -103,9 +103,19 @@ function nameplates.IsLivingUnit(unit, plate)
     return not IsSecret(dead) and dead == false
 end
 
-function nameplates.IsAttackable(unit)
+function nameplates.GetRelationship(unit)
     local attackable = UnitCanAttack("player", unit)
-    return not IsSecret(attackable) and attackable == true
+    if IsSecret(attackable) then
+        return
+    end
+    if attackable == true then
+        return "hostile"
+    elseif attackable == false then
+        local friendly = UnitIsFriend("player", unit)
+        if not IsSecret(friendly) and friendly == true then
+            return "friendly"
+        end
+    end
 end
 
 function nameplates.IsNonNeutral(unit)

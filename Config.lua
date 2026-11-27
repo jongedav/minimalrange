@@ -4,7 +4,8 @@ addon.UPDATE_INTERVAL = 0.25
 addon.DEFAULT_ENABLED = true
 
 local defaults = {
-    displayMode = "target",
+    hostileDisplayMode = "target",
+    friendlyDisplayMode = "target",
     includeUntargetedNeutrals = true,
     highestSpellRankOnly = true,
     shape = "rectangle",
@@ -33,6 +34,17 @@ function addon.InitializeDB()
     MinimalRangeDB = MinimalRangeDB or {}
     local accountDB = MinimalRangeDB
     local characterDB = MinimalRangeCharacterDB
+
+    local displayMode = accountDB.displayMode
+    if displayMode ~= nil then
+        if accountDB.hostileDisplayMode == nil then
+            accountDB.hostileDisplayMode = displayMode
+        end
+        if accountDB.friendlyDisplayMode == nil then
+            accountDB.friendlyDisplayMode = displayMode == "untargeted" and "disabled" or "target"
+        end
+        accountDB.displayMode = nil
+    end
 
     -- Only the first character loaded can claim the old account-wide rules.
     -- Keep the original fields untouched as a backup, including empty lists.

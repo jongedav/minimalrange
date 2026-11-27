@@ -8,26 +8,29 @@ function ui.RegisterGeneral(category, accountDB, characterDB, UpdateRange, OnDis
         "Show range indicators on eligible nameplates."
     )
 
-    local displayMode = ui.RegisterSetting(category, accountDB, "displayMode", "Display mode", OnDisplayModeChanged)
-    local displayModeInitializer = Settings.CreateDropdown(
-        category,
-        displayMode,
-        function()
-            local modes = Settings.CreateControlTextContainer()
-            modes:Add("target", "Target only", "Show the indicator on your selected target if a spell applies.")
-            modes:Add("all", "Target + other attackable units", "Show indicators on your target (including friendlies) and other attackable units.")
-            modes:Add("untargeted", "Untargeted attackable units", "Show indicators on attackable units other than your target.")
-            return modes:GetData()
-        end,
-        "Choose your target only, your target plus other attackable units, or only attackable units you aren't targeting."
-    )
+    local function GetModeOptions()
+        local modes = Settings.CreateControlTextContainer()
+        modes:Add("disabled", "Disabled", "Never show indicators for these units.")
+        modes:Add("target", "Target only", "Show an indicator only on your selected target.")
+        modes:Add("all", "All nameplates", "Show indicators on all eligible visible nameplates.")
+        modes:Add("untargeted", "Untargeted nameplates", "Show indicators on eligible visible nameplates other than your selected target.")
+        return modes:GetData()
+    end
+
+    local hostileMode = ui.RegisterSetting(category, accountDB, "hostileDisplayMode", "Hostile units", OnDisplayModeChanged)
+    local hostileInitializer = Settings.CreateDropdown(category, hostileMode, GetModeOptions,
+        "Choose when to show indicators on attackable units, including attackable neutrals.")
+    local friendlyMode = ui.RegisterSetting(category, accountDB, "friendlyDisplayMode", "Friendly units", OnDisplayModeChanged)
+    Settings.CreateDropdown(category, friendlyMode, GetModeOptions,
+        "Choose when to show indicators on friendly units.")
 
     local neutralInitializer = Settings.CreateCheckbox(
         category,
         ui.RegisterSetting(category, accountDB, "includeUntargetedNeutrals", "Include untargeted neutral mobs", UpdateRange),
-        "Show indicators on attackable neutral mobs you aren't targeting. Not used in Target only mode."
+        "Show indicators on attackable neutral mobs you aren't targeting when the hostile mode includes untargeted nameplates."
     )
-    neutralInitializer:SetParentInitializer(displayModeInitializer, function()
-        return displayMode:GetValue() ~= "target"
+    neutralInitializer:SetParentInitializer(hostileInitializer, function()
+        local mode = hostileMode:GetValue()
+        return mode == "all" or mode == "untargeted"
     end)
 end
