@@ -2,7 +2,7 @@
 ## Title: MinimalRange
 ## Notes: Minimal and customizable range indicators.
 #@do-not-package@
-## Version: 0.0.8
+## Version: 0.0.9
 #@end-do-not-package@
 #@non-debug@
 # ## Version: @project-version@
