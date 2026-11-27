@@ -1,0 +1,14 @@
+ID  | Finding | Severity  | Confidence
+-|-|-|-|
+A01 |	Spell rank upgrades |	Medium |	Requires testing
+A02 |	Missed nameplate registration |	Medium |	Conditional
+A03 |	Restricted unit information |	Medium |	Requires testing
+A04 |	Extreme preview dimensions |	Low |	Conditional
+A05 |	Spellbook changes while editing rules |	Low |	Confirmed code limitation
+A06 |	Settings memory allocation |	Low |	Previously observed
+A07 |	Unnecessary nameplate reconciliation |	Low |	Confirmed behavior
+A08 |	No automated regression tests in repository |	Low |	Confirmed
+
+
+## Ideas
+- Blizzard styled indicator, matching default Nameplates
