@@ -10,6 +10,7 @@
 ## SavedVariables: MinimalRangeDB
 ## SavedVariablesPerCharacter: MinimalRangeCharacterDB
 ## X-Curse-Project-ID: 1834630
+## Author: McDeJay
 
 Config.lua
 Range.lua
