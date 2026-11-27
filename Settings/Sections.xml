@@ -3,6 +3,6 @@
         <Size y="286"/>
     </Frame>
     <Frame name="MinimalRangePreviewSectionTemplate" mixin="MinimalRangeSettingsSectionMixin" virtual="true">
-        <Size y="162"/>
+        <Size y="186"/>
     </Frame>
 </Ui>

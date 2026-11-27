@@ -8,10 +8,13 @@ local defaults = {
     displayMode = "target",
     includeUntargetedNeutrals = true,
     highestSpellRankOnly = true,
+    shape = "rectangle",
     width = 6,
     height = 14,
+    anchor = "right",
     offsetX = 6,
     offsetY = 0,
+    opacity = 100,
 
     outOfRangeColor = {0.27, 0.27, 0.27},
 }
