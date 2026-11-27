@@ -28,7 +28,8 @@ end
 
 local function CreateIndicator()
     local frame = CreateFrame("Frame", nil, UIParent)
-    frame:SetFrameStrata("HIGH")
+    -- Stay above gameplay nameplates without competing with HIGH-strata Settings.
+    frame:SetFrameStrata("MEDIUM")
     frame:Hide()
 
     local texture = frame:CreateTexture(nil, "ARTWORK")
