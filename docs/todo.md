@@ -17,3 +17,4 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 - Spell icon as fill color
 - Melee in spell list
 - Border colors either fixed or reactive (cooldown, stance etc.)
+- Frame strata
