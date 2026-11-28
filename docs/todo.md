@@ -14,4 +14,6 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 - Blizzard styled indicator, matching default Nameplates
 - Per spell visiblity override (target only or all nameplates)
 - New visibility option - Party Only
+- Spell icon as fill color
+- Melee in spell list
 - Border colors either fixed or reactive (cooldown, stance etc.)
