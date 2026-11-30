@@ -20,6 +20,7 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 - Frame strata
 - always use highest spell rank
 - save color of spell even when spell is not used
+- if spell rank disappears from spell book, look for higher rank
 
 ## 0.1.0 features
 - party only setting for friendly indicator
