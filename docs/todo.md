@@ -18,6 +18,8 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 - Melee in spell list
 - Border colors either fixed or reactive (cooldown, stance etc.)
 - Frame strata
+- always use highest spell rank
+- save color of spell even when spell is not used
 
 ## 0.1.0 features
 - party only setting for friendly indicator
