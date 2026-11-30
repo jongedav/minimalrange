@@ -25,6 +25,7 @@ A08 |	No automated regression tests in repository |	Low |	Confirmed
 ## 0.1.0 features
 - party only setting for friendly indicator
 - static borders
+- change log in ingame settings
 
 ## 0.2.0 features
 - better spell rank handling
