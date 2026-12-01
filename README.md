@@ -4,7 +4,7 @@ MinimalRange is a World of Warcraft: Forever addon that shows a compact spell-ra
 
 ## Installation
 
-Extract the distributable ZIP into the Forever client's `Interface/AddOns` directory. The result should be `Interface/AddOns/MinimalRange/MinimalRange.toc`. Enable MinimalRange in the AddOns list, then type `/mr` or `/minimalrange` in game to open its settings. Indicators require visible nameplates.
+Download MinimalRange from [CurseForge](https://www.curseforge.com/wow/addons/minimalrange) and extract the ZIP into the Forever client's `Interface/AddOns` directory. The result should be `Interface/AddOns/MinimalRange/MinimalRange.toc`. Enable MinimalRange in the AddOns list, then type `/mr` or `/minimalrange` in game to open its settings. Indicators require visible nameplates.
 
 ## Settings
 
