@@ -7,23 +7,25 @@ local function CreatePreview(accountDB, spellRules)
     preview:SetClipsChildren(true)
     preview:Hide()
 
-    -- Live indicators inherit UIParent's scale. Match it once for both samples.
+    -- Magnify the whole plane relative to the live indicators' UIParent scale.
     local plane = CreateFrame("Frame", nil, preview)
     plane:SetSize(1, 1)
     plane:SetPoint("CENTER", preview, "CENTER")
 
-    local function CreateSample(x, label)
+    local halfPlateWidth, halfPlateHeight = 50, 6
+    local padding = 4
+
+    local function CreateSample(label)
         local caption = plane:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
         caption:SetText(label)
 
         local bar = plane:CreateTexture(nil, "BACKGROUND")
-        bar:SetPoint("CENTER", plane, "CENTER", x, 0)
-        bar:SetSize(100, 12)
+        bar:SetSize(2 * halfPlateWidth, 2 * halfPlateHeight)
         bar:SetColorTexture(0.17, 0.17, 0.17, 1)
 
         local fill = plane:CreateTexture(nil, "ARTWORK")
         fill:SetPoint("LEFT", bar, "LEFT")
-        fill:SetSize(75, 12)
+        fill:SetSize(75, 2 * halfPlateHeight)
         fill:SetColorTexture(0.65, 0.20, 0.18, 1)
 
         local sample = display.CreateIndicator(plane)
@@ -31,47 +33,67 @@ local function CreatePreview(accountDB, spellRules)
         return sample
     end
 
-    local inRange = CreateSample(-107, "In range")
-    local outOfRange = CreateSample(107, "Out of range")
+    local inRange = CreateSample("In range")
+    local outOfRange = CreateSample("Out of range")
+    local samples = {inRange, outOfRange}
     local defaultColor = {1, 1, 1}
 
     local function UpdatePreview()
         if not preview:IsVisible() then
             return
         end
-        local scale = UIParent:GetEffectiveScale() / preview:GetEffectiveScale()
-        if plane:GetScale() ~= scale then
-            plane:SetScale(scale)
+        local columnCenter = preview:GetWidth() / 4
+        local halfHeight = preview:GetHeight() / 2 - padding
+        if columnCenter <= padding or halfHeight <= 0 then
+            return
         end
 
-        -- Keep the captions next to the bars, on the side with more room.
-        -- Move both samples together only when the indicator needs extra space.
+        local left, right = accountDB.offsetX - accountDB.width / 2, accountDB.offsetX + accountDB.width / 2
         local bottom, top = accountDB.offsetY - accountDB.height / 2, accountDB.offsetY + accountDB.height / 2
-        if accountDB.anchor == "top" then
-            bottom, top = accountDB.offsetY + 6, accountDB.offsetY + 6 + accountDB.height
+        if accountDB.anchor == "left" then
+            right = accountDB.offsetX - halfPlateWidth
+            left = right - accountDB.width
+        elseif accountDB.anchor == "right" then
+            left = accountDB.offsetX + halfPlateWidth
+            right = left + accountDB.width
+        elseif accountDB.anchor == "top" then
+            bottom = accountDB.offsetY + halfPlateHeight
+            top = bottom + accountDB.height
         elseif accountDB.anchor == "bottom" then
-            bottom, top = accountDB.offsetY - 6 - accountDB.height, accountDB.offsetY - 6
+            top = accountDB.offsetY - halfPlateHeight
+            bottom = top - accountDB.height
         end
         local borderWidth = accountDB.showBorder and accountDB.borderWidth or 0
-        bottom, top = bottom - borderWidth, top + borderWidth
+        local sampleHalfWidth = math.max(halfPlateWidth, borderWidth - left, right + borderWidth)
+        bottom = math.min(-halfPlateHeight, bottom - borderWidth)
+        top = math.max(halfPlateHeight, top + borderWidth)
+
+        -- Put captions beside the bars, moving them out only to clear the indicator.
         local captionBelow = top > 10 and top > -bottom
         local point, relativePoint = "BOTTOM", "TOP"
-        local offset = math.max(0, top - 6) + 4
+        local offset = top - halfPlateHeight + padding
         local captionHeight = math.max(inRange.caption:GetStringHeight(), outOfRange.caption:GetStringHeight())
         if captionBelow then
             point, relativePoint = "TOP", "BOTTOM"
-            offset = -math.max(0, -bottom - 6) - 4
-            bottom = -6 + offset - captionHeight
+            offset = bottom + halfPlateHeight - padding
+            bottom = bottom - padding - captionHeight
         else
-            top = 6 + offset + captionHeight
+            top = top + padding + captionHeight
         end
-        for _, sample in ipairs({inRange, outOfRange}) do
+        for _, sample in ipairs(samples) do
             sample.caption:ClearAllPoints()
             sample.caption:SetPoint(point, sample.plate, relativePoint, 0, offset)
         end
-        bottom, top = math.min(bottom, -6), math.max(top, 6)
-        local halfHeight = math.max(preview:GetHeight() / (2 * scale) - 4, (top - bottom) / 2)
-        local shift = math.max(-halfHeight - bottom, math.min(0, halfHeight - top))
+
+        local scale = math.min(1.5 * UIParent:GetEffectiveScale() / preview:GetEffectiveScale(),
+            (columnCenter - padding) / sampleHalfWidth, 2 * halfHeight / (top - bottom))
+        if plane:GetScale() ~= scale then
+            plane:SetScale(scale)
+        end
+        inRange.plate:SetPoint("CENTER", plane, "CENTER", -columnCenter / scale, 0)
+        outOfRange.plate:SetPoint("CENTER", plane, "CENTER", columnCenter / scale, 0)
+
+        local shift = math.max(-halfHeight / scale - bottom, math.min(0, halfHeight / scale - top))
         plane:SetPoint("CENTER", preview, "CENTER", 0, shift)
 
         local inRangeColor = defaultColor
@@ -95,6 +117,7 @@ local function CreatePreview(accountDB, spellRules)
         self:UnregisterEvent("UI_SCALE_CHANGED")
     end)
     preview:SetScript("OnEvent", UpdatePreview)
+    preview:SetScript("OnSizeChanged", UpdatePreview)
     return preview, UpdatePreview
 end
 

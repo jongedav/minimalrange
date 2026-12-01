@@ -3,7 +3,7 @@
         <Size y="303"/>
     </Frame>
     <Frame name="MinimalRangePreviewSectionTemplate" mixin="MinimalRangeSettingsSectionMixin" virtual="true">
-        <Size y="144"/>
+        <Size y="100"/>
     </Frame>
     <Frame name="MinimalRangeBorderColorSwatchTemplate" inherits="SettingsColorSwatchControlTemplate" mixin="MinimalRangeBorderColorSwatchMixin" virtual="true"/>
 </Ui>
