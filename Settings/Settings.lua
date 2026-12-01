@@ -20,6 +20,13 @@ end
 -- to the page, not to a particular recycled host frame.
 MinimalRangeSettingsSectionMixin = {}
 
+-- The native swatch row evaluates its enabled state but leaves the button enabled.
+MinimalRangeBorderColorSwatchMixin = {}
+
+function MinimalRangeBorderColorSwatchMixin:SetButtonState(enabled)
+    self.ColorSwatch:SetEnabled(enabled)
+end
+
 function MinimalRangeSettingsSectionMixin:Init(initializer)
     local data = initializer:GetData()
     local content = data.content
@@ -58,6 +65,7 @@ function addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, UpdateR
         UpdatePreview()
     end)
 
+    ui.RegisterChangelog(root)
     Settings.RegisterAddOnCategory(root)
 
     SLASH_MINIMALRANGE1 = "/mr"

@@ -15,6 +15,9 @@ local defaults = {
     offsetX = 6,
     offsetY = 0,
     opacity = 100,
+    showBorder = false,
+    borderColor = {0, 0, 0},
+    borderWidth = 1,
 
     outOfRangeColor = {0.27, 0.27, 0.27},
 }
