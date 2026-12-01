@@ -65,6 +65,7 @@ function addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, UpdateR
         UpdatePreview()
     end)
 
+    ui.RegisterChangelog(root)
     Settings.RegisterAddOnCategory(root)
 
     SLASH_MINIMALRANGE1 = "/mr"

@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.0
+
+- Added optional fixed-color borders with adjustable width for all indicator shapes.
+- Made the Appearance preview more compact and magnified both samples for easier reading.
+- Added an in-game Changelog page with the installed version and past release notes.
+
 ## v0.0.9
 
 - Added automated Forever packaging, downloadable test builds, and tag-based CurseForge publishing.

@@ -2,7 +2,7 @@
 ## Title: MinimalRange
 ## Notes: Minimal and customizable range indicators.
 #@do-not-package@
-## Version: 0.0.9
+## Version: 0.1.0
 #@end-do-not-package@
 #@non-debug@
 # ## Version: @project-version@
@@ -21,4 +21,6 @@ Settings\Sections.xml
 Settings\General.lua
 Settings\SpellRules.lua
 Settings\Appearance.lua
+Settings\ChangelogData.lua
+Settings\Changelog.lua
 Core.lua
