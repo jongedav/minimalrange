@@ -59,7 +59,14 @@ local function IsEligible(unit, plate, targetPlate, rangeUnit, isTarget)
         or accountDB.includeUntargetedNeutrals or nameplates.IsNonNeutral(unit))
 end
 
-local function RefreshUnit(unit, plate, targetPlate, evaluate)
+local ReconcileIndicators
+local acquisitionQueued
+local function AcquireMissingIndicators()
+    acquisitionQueued = false
+    ReconcileIndicators(false)
+end
+
+local function RefreshUnit(unit, plate, targetPlate, evaluate, polling)
     local isTarget = plate == targetPlate
     local rangeUnit = isTarget and "target" or unit
     if not IsEligible(unit, plate, targetPlate, rangeUnit, isTarget) then
@@ -69,6 +76,14 @@ local function RefreshUnit(unit, plate, targetPlate, evaluate)
 
     local indicator = indicators[unit]
     if not indicator then
+        if polling then
+            -- Apply appearance outside the tick if it discovers a newly eligible plate.
+            if not acquisitionQueued then
+                acquisitionQueued = true
+                C_Timer.After(0, AcquireMissingIndicators)
+            end
+            return
+        end
         indicator = display.Acquire(unit, plate, accountDB)
         indicators[unit] = indicator
         evaluate = true
@@ -78,12 +93,12 @@ local function RefreshUnit(unit, plate, targetPlate, evaluate)
     end
 end
 
-local RefreshIndicators
-
 local function UpdateTicker()
     if next(indicators) then
         if not ticker then
-            ticker = C_Timer.NewTicker(addon.UPDATE_INTERVAL, RefreshIndicators)
+            ticker = C_Timer.NewTicker(addon.UPDATE_INTERVAL, function()
+                ReconcileIndicators(true, true)
+            end)
         end
     elseif ticker then
         ticker:Cancel()
@@ -100,7 +115,7 @@ local function ShowsUntargeted(mode)
     return mode == "all" or mode == "untargeted"
 end
 
-local function ReconcileIndicators(evaluate)
+ReconcileIndicators = function(evaluate, polling)
     if not CanEvaluate() then
         for unit in pairs(indicators) do
             ReleaseIndicator(unit)
@@ -120,18 +135,18 @@ local function ReconcileIndicators(evaluate)
         if not showsUntargeted then
             local unit = nameplates.GetUnit(targetPlate)
             if unit then
-                RefreshUnit(unit, targetPlate, targetPlate, evaluate)
+                RefreshUnit(unit, targetPlate, targetPlate, evaluate, polling)
             end
         else
             for unit, plate in pairs(nameplates.active) do
-                RefreshUnit(unit, plate, targetPlate, evaluate)
+                RefreshUnit(unit, plate, targetPlate, evaluate, polling)
             end
         end
     end
     UpdateTicker()
 end
 
-RefreshIndicators = function()
+local function RefreshIndicators()
     ReconcileIndicators(true)
 end
 

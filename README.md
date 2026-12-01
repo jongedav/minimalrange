@@ -10,7 +10,7 @@ Extract the distributable ZIP into the Forever client's `Interface/AddOns` direc
 
 - **General:** Set friendly and hostile units independently to Disabled, Target only, All nameplates, or Untargeted nameplates. Attackable neutrals use the hostile setting and can be excluded when untargeted.
 - **Spell Rules:** Add spells from your spellbook and order them by priority. The first enabled spell in range that matches your current combat state sets the indicator color. If none are in range but at least one returns a valid out-of-range result, the indicator uses the fallback color. If no spell returns a usable result, no indicator is shown.
-- **Appearance:** Choose a rectangle, ellipse, or diamond and adjust its width, height, anchor side, offsets, and opacity. The settings page includes a live preview.
+- **Appearance:** Choose a rectangle, ellipse, or diamond and adjust its width, height, anchor side, offsets, and opacity. An optional border adds a fixed-color outline outside the fill, with a width of 1–3 UI units. It is off by default and shares the indicator’s opacity. The settings page includes a live preview.
 
 Spell rules, including their order, colors, and combat conditions, and the main enable switch are saved separately for each character. Display modes, neutral filtering, the spell picker's rank filter, and appearance are shared across the account.
 

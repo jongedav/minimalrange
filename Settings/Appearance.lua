@@ -26,10 +26,9 @@ local function CreatePreview(accountDB, spellRules)
         fill:SetSize(75, 12)
         fill:SetColorTexture(0.65, 0.20, 0.18, 1)
 
-        local frame = CreateFrame("Frame", nil, plane)
-        local texture = frame:CreateTexture(nil, "ARTWORK")
-        texture:SetAllPoints(frame)
-        return {frame = frame, texture = texture, plate = bar, caption = caption}
+        local sample = display.CreateIndicator(plane)
+        sample.plate, sample.caption = bar, caption
+        return sample
     end
 
     local inRange = CreateSample(-107, "In range")
@@ -53,6 +52,8 @@ local function CreatePreview(accountDB, spellRules)
         elseif accountDB.anchor == "bottom" then
             bottom, top = accountDB.offsetY - 6 - accountDB.height, accountDB.offsetY - 6
         end
+        local borderWidth = accountDB.showBorder and accountDB.borderWidth or 0
+        bottom, top = bottom - borderWidth, top + borderWidth
         local captionBelow = top > 10 and top > -bottom
         local point, relativePoint = "BOTTOM", "TOP"
         local offset = math.max(0, top - 6) + 4
@@ -125,7 +126,7 @@ function ui.RegisterAppearance(category, layout, accountDB, characterDB, OnAppea
         local setting = ui.RegisterSetting(category, accountDB, key, name, OnChanged)
         local options = Settings.CreateSliderOptions(min, max, 1)
         options:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, formatValue)
-        Settings.CreateSlider(category, setting, options, tooltip)
+        return Settings.CreateSlider(category, setting, options, tooltip)
     end
 
     AddDropdown("shape", "Shape", {
@@ -140,6 +141,32 @@ function ui.RegisterAppearance(category, layout, accountDB, characterDB, OnAppea
     AddSlider("offsetY", "Vertical offset", -40, 40, "Positive values move the indicator up; negative values move it down.")
     AddSlider("opacity", "Opacity", 0, 100, "Adjust how visible the indicator is. At 0%, range checks still run.",
         function(value) return ("%d%%"):format(value) end)
+
+    local showBorder = ui.RegisterSetting(category, accountDB, "showBorder", "Show border", OnChanged)
+    local borderToggle = Settings.CreateCheckbox(category, showBorder, "Draw an outline outside the indicator.")
+    local function IsBorderEnabled()
+        return showBorder:GetValue()
+    end
+
+    local function ToHex(color)
+        return CreateColor(color[1], color[2], color[3], 1):GenerateHexColor()
+    end
+    local borderColor = Settings.RegisterProxySetting(
+        category, "MinimalRange_borderColor", "string", "Border color", ToHex(addon.defaults.borderColor),
+        function() return ToHex(accountDB.borderColor) end,
+        function(value)
+            accountDB.borderColor = {CreateColorFromHexString(value):GetRGB()}
+            OnChanged()
+        end
+    )
+    local colorControl = Settings.CreateControlInitializer("MinimalRangeBorderColorSwatchTemplate", borderColor, nil,
+        "Set a fixed outline color, independent of spell range.")
+    colorControl:SetParentInitializer(borderToggle, IsBorderEnabled)
+    layout:AddInitializer(colorControl)
+
+    local widthControl = AddSlider("borderWidth", "Border width", 1, 3,
+        "Set how far the outline extends beyond the fill, in UI units.")
+    widthControl:SetParentInitializer(borderToggle, IsBorderEnabled)
 
     return UpdatePreview
 end
