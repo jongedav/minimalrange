@@ -16,11 +16,10 @@ C01 |	Generated changelog consistency is not automatically checked during CI |	L
 - Per spell visiblity override (target only or all nameplates)
 - Party-only visibility for friendly indicators (deferred due to testing limitations)
 - Spell icon as fill color
-- Melee in spell list
+- Melee in spell list - Potentially not possible with API.
 - Frame strata
-- always use highest spell rank
-- save color of spell even when spell is not used
-- if spell rank disappears from spell book, look for higher rank
+- Tracking pet abilities
+
 
 ## 0.1.0 features
 - [x] Static indicator borders
