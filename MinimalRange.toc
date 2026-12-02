@@ -2,7 +2,7 @@
 ## Title: MinimalRange
 ## Notes: Minimal and customizable range indicators.
 #@do-not-package@
-## Version: 0.1.0
+## Version: 0.2.0
 #@end-do-not-package@
 #@non-debug@
 # ## Version: @project-version@
@@ -13,6 +13,7 @@
 ## Author: McDeJay
 
 Config.lua
+Spells.lua
 Range.lua
 Display.lua
 Nameplates.lua

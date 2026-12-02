@@ -1,70 +1,6 @@
 local _, addon = ...
 local ui = addon.Settings
-
-local function HasSpell(rules, spellID)
-    for _, rule in ipairs(rules) do
-        if rule.spellID == spellID then
-            return true
-        end
-    end
-    return false
-end
-
-local function GetSpellOptions()
-    local bank = Enum.SpellBookSpellBank.Player
-
-    local spells = {}
-    local seen = {}
-
-    for i = 1, C_SpellBook.GetNumSpellBookSkillLines() do
-        local line = C_SpellBook.GetSpellBookSkillLineInfo(i)
-
-        if line then
-            local first = line.itemIndexOffset + 1
-            local last = line.itemIndexOffset
-                + line.numSpellBookItems
-
-            for slot = first, last do
-                local itemType, actionID, spellID =
-                    C_SpellBook.GetSpellBookItemType(slot, bank)
-
-                if itemType == Enum.SpellBookItemType.Spell then
-                    local id = spellID or actionID
-
-                    if id and not seen[id]
-                        and C_SpellBook.SpellBookItemHasRange(slot, bank)
-                    then
-                        local name, rank =
-                            C_SpellBook.GetSpellBookItemName(slot, bank)
-
-                        if name then
-                            local label = name
-
-                            if rank and rank ~= "" then
-                                label = name .. " (" .. rank .. ")"
-                            end
-
-                            table.insert(spells, {
-                                id = id,
-                                name = label,
-                                lowRank = C_SpellBook.IsSpellBookItemLowRank(slot, bank),
-                            })
-
-                            seen[id] = true
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    table.sort(spells, function(a, b)
-        return a.name < b.name
-    end)
-
-    return spells
-end
-
+local spells = addon.Spells
 
 local function OpenColorPicker(owner, key, OnChanged)
     local color = owner[key]
@@ -112,7 +48,7 @@ local function SetSwatch(swatch, color)
     swatch:SetColorTexture(color[1], color[2], color[3], 1)
 end
 
-local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
+local function CreateRuleEditor(editor, rules, OnRulesChanged)
     local description = editor:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     description:SetPoint("TOPLEFT", 12, -2)
     description:SetText("Spell rules are saved separately for each character.")
@@ -151,23 +87,13 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
 
     local ruleRows, spellRows = {}, {}
     local options
-    local spellbook
-    local spellLabels = {}
     local ruleScroll = 0
     local Refresh
 
-    local function RefreshSpellbook()
-        spellbook = GetSpellOptions()
-        wipe(spellLabels)
-        for _, spell in ipairs(spellbook) do
-            spellLabels[spell.id] = spell.name
-        end
-    end
-
     local function FilterSpellOptions()
         options = {}
-        for _, spell in ipairs(spellbook) do
-            if (not rankSetting:GetValue() or not spell.lowRank) and not HasSpell(rules, spell.id) then
+        for _, spell in ipairs(spells.GetOptions()) do
+            if spells.CanAdd(rules, spell) then
                 options[#options + 1] = spell
             end
         end
@@ -232,7 +158,7 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
     local function AddNameTooltip(row)
         local region = CreateFrame("Frame", nil, row)
         region:SetAllPoints(row.label)
-        SetTooltip(region, function() return row.label:GetText() end)
+        SetTooltip(region, function() return row.tooltip end)
     end
 
     local function CreateMoveButton(row, tooltip, direction, onClick)
@@ -314,12 +240,15 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
     local function CreateSpellRow(index)
         local row = CreateRow(index)
         local add = CreateButton(row, "Add", 48, function()
-            local spell = options and options[index]
-            if spell and not HasSpell(rules, spell.id) then
-                rules[#rules + 1] = addon.NewSpellRule(spell.id)
-                table.remove(options, index)
+            local spell = options and row.option
+            if spell and spells.CanAdd(rules, spell) then
+                rules[#rules + 1] = addon.NewSpellRule(spell.anchorID)
                 ruleScroll = math.max(0, #rules * rowHeight - viewport)
-                RulesChanged()
+                OnRulesChanged()
+            end
+            if options then
+                FilterSpellOptions()
+                Refresh()
             end
         end)
         add:SetPoint("RIGHT")
@@ -334,25 +263,11 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
             Refresh(ruleScroll)
         else
             ruleScroll = scroll:GetVerticalScroll()
-            RefreshSpellbook()
             FilterSpellOptions()
             Refresh(0)
         end
     end)
     action:SetPoint("TOPLEFT", 12, -49)
-
-    local highestRank = CreateFrame("CheckButton", nil, editor, "UICheckButtonTemplate")
-    highestRank:SetPoint("LEFT", action, "RIGHT", 16, 0)
-    highestRank.Text:SetText("Highest known rank only")
-    highestRank:SetScript("OnClick", function(self)
-        rankSetting:SetValue(not not self:GetChecked())
-    end)
-    rankSetting:SetValueChangedCallback(function()
-        if options then
-            FilterSpellOptions()
-            Refresh(0)
-        end
-    end)
 
     Refresh = function(position)
         local entries = options or rules
@@ -360,51 +275,45 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
         local inactiveRows = options and ruleRows or spellRows
         local CreateEntry = options and CreateSpellRow or CreateRuleRow
         for _, row in ipairs(inactiveRows) do
+            row.option = nil
             row:Hide()
         end
 
         for index, entry in ipairs(entries) do
             local row = rows[index] or CreateEntry(index)
             rows[index] = row
-            local spellID = entry.spellID or entry.id
-            local icon = C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(spellID)
-            row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+            local icon
             if options then
-                row.label:SetText(entry.name)
+                row.option = entry
+                icon = entry.icon
+                row.label:SetText(entry.label)
+                row.tooltip = entry.label .. " (Spell ID " .. entry.id .. ")"
             else
-                local label = spellLabels[spellID]
-                if not label then
-                    label = C_Spell.GetSpellName(spellID) or ("Spell ID " .. spellID)
-                    local subtext = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(spellID)
-                    if subtext and subtext ~= "" then
-                        label = label .. " (" .. subtext .. ")"
-                    end
-                end
+                local label, resolvedID
+                label, icon, resolvedID = spells.GetRuleDisplay(entry.spellID)
                 row.label:SetText(label)
+                row.label:SetAlpha(resolvedID and 1 or 0.55)
+                row.icon:SetDesaturated(not resolvedID)
+                row.tooltip = resolvedID and (label .. " (Spell ID " .. resolvedID .. ")")
+                    or (label .. "\nCurrently unavailable for range checks. Your rule settings are kept.")
                 row.enabled:SetChecked(entry.enabled)
                 SetSwatch(row.swatch, entry.color)
                 row.combat:Update()
                 row.up:SetEnabled(index > 1)
                 row.down:SetEnabled(index < #rules)
             end
+            row.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
             row:Show()
         end
         for index = #entries + 1, #rows do
+            rows[index].option = nil
             rows[index]:Hide()
         end
 
         headings:SetShown(not options and #rules > 0)
-        highestRank:SetShown(options ~= nil)
         if options then
-            highestRank:SetChecked(rankSetting:GetValue())
-            explanation:SetText("Add spells from your spellbook, then select Done.")
-            if #options > 0 then
-                hint:SetText("")
-            elseif rankSetting:GetValue() then
-                hint:SetText("No matching spells. Uncheck Highest known rank only to see any lower ranks.")
-            else
-                hint:SetText("No more ranged spells to add. Select Done to edit your rules.")
-            end
+            explanation:SetText("Add abilities from your spellbook. Rules automatically use the highest learned rank.")
+            hint:SetText(#options == 0 and "No more ranged abilities to add. Select Done to edit your rules." or "")
             action:SetText("Done")
         else
             explanation:SetText("The first enabled spell in range that matches your combat state determines the indicator color.")
@@ -423,20 +332,23 @@ local function CreateRuleEditor(editor, rules, rankSetting, OnRulesChanged)
 
     local function ShowRuleList()
         options = nil
-        RefreshSpellbook()
         Refresh(0)
     end
     editor:SetScript("OnShow", ShowRuleList)
-    return ShowRuleList
+    return ShowRuleList, function()
+        if editor:IsVisible() then
+            if options then
+                FilterSpellOptions()
+            end
+            Refresh()
+        end
+    end
 end
 
 function ui.RegisterSpellRules(category, layout, accountDB, characterDB, OnRulesChanged, OnFallbackChanged)
     local editor = CreateFrame("Frame")
     editor:Hide()
-    -- The rank filter lives beside Add Spell, but is still registered so
-    -- Blizzard's Defaults button resets it alongside the fallback color.
-    local rankSetting = ui.RegisterSetting(category, accountDB, "highestSpellRankOnly", "Highest known rank only")
-    local ShowRuleList = CreateRuleEditor(editor, characterDB.spellRules, rankSetting, OnRulesChanged)
+    local ShowRuleList, RefreshEditor = CreateRuleEditor(editor, characterDB.spellRules, OnRulesChanged)
     layout:AddInitializer(Settings.CreateElementInitializer("MinimalRangeSpellRulesSectionTemplate", {
         name = "Spell priority",
         content = editor,
@@ -478,4 +390,5 @@ function ui.RegisterSpellRules(category, layout, accountDB, characterDB, OnRules
         end
     end)
     EventRegistry:RegisterCallback("Settings.Defaulted", ResetRules)
+    return RefreshEditor
 end

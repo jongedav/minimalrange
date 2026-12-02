@@ -7,7 +7,6 @@ local defaults = {
     hostileDisplayMode = "target",
     friendlyDisplayMode = "target",
     includeUntargetedNeutrals = true,
-    highestSpellRankOnly = true,
     shape = "rectangle",
     width = 6,
     height = 14,

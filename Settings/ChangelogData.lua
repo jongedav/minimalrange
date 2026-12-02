@@ -2,6 +2,11 @@
 local _, addon = ...
 
 addon.Changelog = {
+    {version = "v0.2.0",
+        "Configure an ability once: spell rules now follow the highest learned rank automatically.",
+        "Unavailable abilities stay editable and resume range checks when they become available again.",
+        "The Add Spell picker refreshes when your spellbook changes and prevents new duplicate ability rules without merging existing rules.",
+    },
     {version = "v0.1.0",
         "Added optional fixed-color borders with adjustable width for all indicator shapes.",
         "Improved the Appearance preview with a more compact layout and adaptive magnification.",

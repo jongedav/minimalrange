@@ -57,7 +57,7 @@ function addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, UpdateR
         ApplyAppearance()
         UpdateRange()
     end)
-    ui.RegisterSpellRules(spellRules, spellLayout, accountDB, characterDB, function()
+    local RefreshSpellRulesEditor = ui.RegisterSpellRules(spellRules, spellLayout, accountDB, characterDB, function()
         OnRulesChanged()
         UpdatePreview()
     end, function()
@@ -73,4 +73,5 @@ function addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, UpdateR
     SlashCmdList["MINIMALRANGE"] = function()
         Settings.OpenToCategory(root:GetID())
     end
+    return RefreshSpellRulesEditor
 end

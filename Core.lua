@@ -2,11 +2,13 @@ local ADDON_NAME, addon = ...
 
 local display = addon.Display
 local nameplates = addon.Nameplates
+local spells = addon.Spells
 local accountDB, characterDB
 local inCombat
 local eligibleRules = {}
 local indicators = {}
 local ticker
+local RefreshSpellRulesEditor
 
 local function RebuildEligibleRules()
     local count = 0
@@ -16,8 +18,11 @@ local function RebuildEligibleRules()
             or (rule.combat == "in_combat" and inCombat)
             or (rule.combat == "out_of_combat" and not inCombat)
         ) then
-            count = count + 1
-            eligibleRules[count] = rule
+            local spellID = spells.Resolve(rule.spellID)
+            if spellID then
+                count = count + 1
+                eligibleRules[count] = {spellID = spellID, color = rule.color}
+            end
         end
     end
     for i = #eligibleRules, count + 1, -1 do
@@ -158,6 +163,12 @@ local function OnRulesChanged()
     RefreshIndicators()
 end
 
+local function OnSpellbookChanged()
+    spells.Refresh()
+    OnRulesChanged()
+    RefreshSpellRulesEditor()
+end
+
 local function SetCombatState(newState)
     if inCombat ~= newState then
         inCombat = newState
@@ -169,8 +180,11 @@ end
 local function Initialize()
     accountDB, characterDB = addon.InitializeDB()
     inCombat = not not UnitAffectingCombat("player")
+    spells.Refresh()
     RebuildEligibleRules()
-    addon.RegisterSettings(accountDB, characterDB, ApplyAppearance, RefreshIndicators, OnRulesChanged, OnDisplayModeChanged)
+    RefreshSpellRulesEditor = addon.RegisterSettings(
+        accountDB, characterDB, ApplyAppearance, RefreshIndicators, OnRulesChanged, OnDisplayModeChanged
+    )
 
     OnDisplayModeChanged()
 end
@@ -187,6 +201,7 @@ events:SetScript("OnEvent", function(self, event, arg)
         self:RegisterEvent("PLAYER_REGEN_DISABLED")
         self:RegisterEvent("PLAYER_REGEN_ENABLED")
         self:RegisterEvent("PLAYER_ENTERING_WORLD")
+        self:RegisterEvent("SPELLS_CHANGED")
         self:RegisterEvent("NAME_PLATE_UNIT_ADDED")
         self:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
         self:RegisterEvent("PLAYER_TARGET_CHANGED")
@@ -199,7 +214,10 @@ events:SetScript("OnEvent", function(self, event, arg)
         SetCombatState(false)
     elseif event == "PLAYER_ENTERING_WORLD" then
         nameplates.Sync()
-        SetCombatState(not not UnitAffectingCombat("player"))
+        inCombat = not not UnitAffectingCombat("player")
+        OnSpellbookChanged()
+    elseif event == "SPELLS_CHANGED" then
+        OnSpellbookChanged()
     elseif event == "NAME_PLATE_UNIT_ADDED" or event == "NAME_PLATE_UNIT_REMOVED" then
         if event == "NAME_PLATE_UNIT_ADDED" then
             local unit = nameplates.Add(arg)
