@@ -3,10 +3,10 @@ local _, addon = ...
 
 addon.Changelog = {
     {version = "v0.2.0",
-        "Configure an ability once: spell rules now follow the highest learned rank automatically.",
-        "Unavailable abilities stay editable and resume range checks when they become available again.",
-        "The Add Spell picker refreshes when your spellbook changes and prevents new duplicate ability rules without merging existing rules.",
-        "Re-adding a removed ability restores its last used color for that character, even after a rank upgrade or reload.",
+        "Configure an ability once, and MinimalRange automatically follows its highest learned rank.",
+        "Remove and re-add an ability without losing its previously configured color, even after learning a higher rank.",
+        "Temporarily unavailable abilities retain their settings and automatically resume range checks when available again.",
+        "Automatically refreshes when your spellbook changes and prevents duplicate ability rules.",
     },
     {version = "v0.1.0",
         "Added optional fixed-color borders with adjustable width for all indicator shapes.",

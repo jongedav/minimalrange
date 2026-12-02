@@ -8,7 +8,7 @@ A05 |	Spellbook changes while editing rules |	Low |	Implemented; mocked editor r
 A06 |	Settings memory allocation |	Low |	Previously observed
 A07 |	Unnecessary nameplate reconciliation |	Low |	Confirmed behavior
 A08 |	Automated regression coverage |	Low |	Spell resolution and lifecycle covered by mocked tests; broader coverage remains open
-C01 |	Generated changelog consistency is not automatically checked during CI |	Low |	Confirmed
+C01 |	Generated changelog consistency |	Low |	Resolved for manual and tagged release runs; not checked automatically on pull requests or ordinary branch pushes
 
 
 ## Ideas

@@ -23,6 +23,24 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Install Lua 5.1
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1
+
+      - name: Check syntax of tracked Lua files
+        shell: bash
+        run: git ls-files -z -- '*.lua' | xargs -0 -r -n 1 luac5.1 -p --
+
+      - name: Run spell resolution regression tests
+        run: lua5.1 tests/spell-resolution.lua
+
+      - name: Run spell lifecycle regression tests
+        run: lua5.1 tests/spell-lifecycle.lua
+
+      - name: Verify generated changelog
+        run: lua5.1 docs/generate-changelog.lua --check
+
       - name: Build test ZIP without publishing
         if: github.event_name == 'workflow_dispatch'
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0

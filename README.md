@@ -19,7 +19,19 @@ When you remove a spell rule, MinimalRange remembers its color for that characte
 
 ## Verification
 
-From the repository root, run `lua tests/spell-resolution.lua`, `lua tests/spell-lifecycle.lua`, and `lua docs/generate-changelog.lua --check`. The tests mock game APIs; see [`docs/todo.md`](docs/todo.md) for Forever client checks.
+The [release workflow](.github/workflows/release.yml) installs Lua 5.1 and runs the checks below immediately after checkout for both manual runs and release tags. A failure blocks the manual test ZIP or tagged publication. The changelog check fails if the generated file is stale; it does not regenerate it. These checks do not run automatically on pull requests or ordinary branch pushes.
+
+To run the same checks from the repository root on Linux:
+
+```bash
+set -eo pipefail
+git ls-files -z -- '*.lua' | xargs -0 -r -n 1 luac5.1 -p --
+lua5.1 tests/spell-resolution.lua
+lua5.1 tests/spell-lifecycle.lua
+lua5.1 docs/generate-changelog.lua --check
+```
+
+If your Lua 5.1 installation uses unversioned commands, use `lua` and `luac` instead. The tests mock game APIs; see [`docs/todo.md`](docs/todo.md) for Forever client checks.
 
 ## Maintaining release notes
 
