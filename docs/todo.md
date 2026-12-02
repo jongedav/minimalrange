@@ -30,6 +30,7 @@ C01 |	Generated changelog consistency is not automatically checked during CI |	L
 - [x] Follow the highest learned rank without changing saved rules.
 - [x] Keep unavailable abilities editable and retain their preferences.
 - [x] Refresh the open spell picker and rule list after spellbook changes.
+- [x] Remember removed spell colors per character and restore them when the ability is re-added.
 
 ### Forever beta checks
 

@@ -73,6 +73,7 @@ function addon.InitializeDB()
         characterDB.enabled = addon.DEFAULT_ENABLED
     end
     characterDB.spellRules = characterDB.spellRules or {}
+    characterDB.rememberedSpellColors = characterDB.rememberedSpellColors or {}
 
     for _, rule in ipairs(characterDB.spellRules) do
         if rule.combat == nil then

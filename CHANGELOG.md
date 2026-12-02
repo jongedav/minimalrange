@@ -5,6 +5,7 @@
 - Configure an ability once: spell rules now follow the highest learned rank automatically.
 - Unavailable abilities stay editable and resume range checks when they become available again.
 - The Add Spell picker refreshes when your spellbook changes and prevents new duplicate ability rules without merging existing rules.
+- Re-adding a removed ability restores its last used color for that character, even after a rank upgrade or reload.
 
 ## v0.1.0
 

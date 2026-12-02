@@ -15,6 +15,8 @@ Download MinimalRange from [CurseForge](https://www.curseforge.com/wow/addons/mi
 
 Spell rules, including their order, colors, and combat conditions, and the main enable switch are saved separately for each character. Display modes, neutral filtering, and appearance are shared across the account. Existing rules are preserved, even if several old rank-specific rules now track the same ability.
 
+When you remove a spell rule, MinimalRange remembers its color for that character. Re-adding the same ability restores the color, including after a rank upgrade or reload; its enabled state, combat condition, and priority start fresh. Resetting Spell Rules or all addon settings also clears remembered colors.
+
 ## Verification
 
 From the repository root, run `lua tests/spell-resolution.lua`, `lua tests/spell-lifecycle.lua`, and `lua docs/generate-changelog.lua --check`. The tests mock game APIs; see [`docs/todo.md`](docs/todo.md) for Forever client checks.

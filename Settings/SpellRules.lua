@@ -48,7 +48,31 @@ local function SetSwatch(swatch, color)
     swatch:SetColorTexture(color[1], color[2], color[3], 1)
 end
 
-local function CreateRuleEditor(editor, rules, OnRulesChanged)
+local function RememberColor(rememberedColors, rule)
+    for index, entry in ipairs(rememberedColors) do
+        if entry.spellID == rule.spellID then
+            table.remove(rememberedColors, index)
+            break
+        end
+    end
+    rememberedColors[#rememberedColors + 1] = {
+        spellID = rule.spellID,
+        color = CopyTable(rule.color),
+    }
+end
+
+local function FindRememberedColor(rememberedColors, spell)
+    for index = #rememberedColors, 1, -1 do
+        local entry = rememberedColors[index]
+        if entry.spellID == spell.anchorID or spells.Resolve(entry.spellID) == spell.id then
+            return entry.color
+        end
+    end
+end
+
+local function CreateRuleEditor(editor, characterDB, OnRulesChanged)
+    local rules = characterDB.spellRules
+    local rememberedColors = characterDB.rememberedSpellColors
     local description = editor:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
     description:SetPoint("TOPLEFT", 12, -2)
     description:SetText("Spell rules are saved separately for each character.")
@@ -231,6 +255,7 @@ local function CreateRuleEditor(editor, rules, OnRulesChanged)
         remove:SetPoint("RIGHT", 0, 0)
         SetTooltip(remove, "Remove spell rule")
         remove:SetScript("OnClick", function()
+            RememberColor(rememberedColors, rules[index])
             table.remove(rules, index)
             RulesChanged()
         end)
@@ -242,7 +267,7 @@ local function CreateRuleEditor(editor, rules, OnRulesChanged)
         local add = CreateButton(row, "Add", 48, function()
             local spell = options and row.option
             if spell and spells.CanAdd(rules, spell) then
-                rules[#rules + 1] = addon.NewSpellRule(spell.anchorID)
+                rules[#rules + 1] = addon.NewSpellRule(spell.anchorID, FindRememberedColor(rememberedColors, spell))
                 ruleScroll = math.max(0, #rules * rowHeight - viewport)
                 OnRulesChanged()
             end
@@ -348,7 +373,7 @@ end
 function ui.RegisterSpellRules(category, layout, accountDB, characterDB, OnRulesChanged, OnFallbackChanged)
     local editor = CreateFrame("Frame")
     editor:Hide()
-    local ShowRuleList, RefreshEditor = CreateRuleEditor(editor, characterDB.spellRules, OnRulesChanged)
+    local ShowRuleList, RefreshEditor = CreateRuleEditor(editor, characterDB, OnRulesChanged)
     layout:AddInitializer(Settings.CreateElementInitializer("MinimalRangeSpellRulesSectionTemplate", {
         name = "Spell priority",
         content = editor,
@@ -373,10 +398,11 @@ function ui.RegisterSpellRules(category, layout, accountDB, characterDB, OnRules
         "Shown when at least one spell can be checked but none are in range. If no spell returns a usable result, no indicator is shown."
     )
 
-    -- The spell array isn't a native setting. Reset it in place so the
+    -- The spell rules and remembered colors aren't native settings. Reset them in place so the
     -- editor and live range logic keep referencing the same table.
     local function ResetRules()
         wipe(characterDB.spellRules)
+        wipe(characterDB.rememberedSpellColors)
         accountDB.outOfRangeColor = CopyTable(defaultColor)
         if editor:IsVisible() then
             ShowRuleList()

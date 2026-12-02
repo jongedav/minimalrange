@@ -89,7 +89,7 @@ GameTooltip = {
     Show = Noop,
 }
 
-local editor, registrations
+local editor, spellRulesCategory, registrations
 local callbacks = {}
 EventRegistry = {
     RegisterCallback = function(_, event, handler) callbacks[event] = handler end,
@@ -98,7 +98,10 @@ function CreateColor() return {GenerateHexColor = function() return "ff444444" e
 Settings = {
     RegisterVerticalLayoutCategory = function() return {} end,
     RegisterVerticalLayoutSubcategory = function()
-        return {}, {AddInitializer = function(_, data) editor = data.content end}
+        local category = {}
+        return category, {AddInitializer = function(_, data)
+            editor, spellRulesCategory = data.content, category
+        end}
     end,
     CreateElementInitializer = function(_, data) return data end,
     RegisterAddOnCategory = Noop,
@@ -154,16 +157,20 @@ function C_Spell.IsSpellInRange(id, unit)
     return ranges[id]
 end
 
-Load("Config.lua")
-Load("Spells.lua")
-Load("Range.lua")
-Load("Settings/Settings.lua")
-Load("Settings/SpellRules.lua")
-addon.Settings.RegisterAppearance = function() return Noop end
-addon.Settings.RegisterGeneral = Noop
-addon.Settings.RegisterChangelog = Noop
-Load("Core.lua")
-local events = frames[1]
+local events
+local function LoadAddon()
+    Load("Config.lua")
+    Load("Spells.lua")
+    Load("Range.lua")
+    Load("Settings/Settings.lua")
+    Load("Settings/SpellRules.lua")
+    addon.Settings.RegisterAppearance = function() return Noop end
+    addon.Settings.RegisterGeneral = Noop
+    addon.Settings.RegisterChangelog = Noop
+    Load("Core.lua")
+    events = frames[#frames]
+end
+LoadAddon()
 local function Fire(event, arg)
     assert(events.events[event], "event not registered: " .. event)
     wipe(rangeCalls)
@@ -312,6 +319,124 @@ equal(MinimalRangeCharacterDB.spellRules, rules, "T17 reset clears rules in plac
 equal(#rules, 0, "T17 reset clears legacy duplicates")
 equal(indicator, nil, "T17 reset releases indicator")
 equal(ticker, nil, "T17 reset cancels polling")
+
+-- Remembered colors: exercise real Add, Remove and Defaults callbacks.
+local function RemoveRule(label)
+    local row = label.parent
+    Click(Find(function(frame)
+        return frame.parent == row and frame.template == "UIPanelCloseButtonNoScripts"
+    end))
+end
+local function AddSpell(label)
+    Click(Text("Add Spell"))
+    Click(Text("Add", Text(label).parent))
+    Click(Text("Done"))
+    return rules[#rules]
+end
+local function CheckColor(actual, expected, message)
+    for i = 1, 3 do equal(actual[i], expected[i], message .. " channel " .. i) end
+end
+
+local history = MinimalRangeCharacterDB.rememberedSpellColors
+equal(#history, 0, "existing config initializes empty history")
+equal(MinimalRangeDB.rememberedSpellColors, nil, "history is character-specific")
+local default = {1, 1, 1}
+local tint = {0.25, 0.5, 0.75}
+local rendRule = AddSpell("Rend")
+CheckColor(rendRule.color, default, "never-configured ability gets default color")
+rendRule.color = CopyTable(tint)
+Text("Rend").parent.combat.radios.in_combat("in_combat")
+local enabled = Text("Rend").parent.enabled
+enabled:SetChecked(false)
+Click(enabled)
+RemoveRule(Text("Rend"))
+equal(history[1].spellID, 772, "removal remembers original saved ID")
+assert(history[1].color ~= rendRule.color, "removal copies active color table")
+rendRule.color[1] = 0
+CheckColor(history[1].color, tint, "mutating removed rule cannot mutate history")
+
+local otherRule = AddSpell("Talent")
+rendRule = AddSpell("Rend")
+CheckColor(rendRule.color, tint, "re-adding the same ID restores the color")
+assert(rendRule.color ~= history[1].color, "new rule copies remembered color table")
+equal(rendRule.combat, "always", "restoring color does not restore combat setting")
+equal(rendRule.enabled, true, "restoring color does not restore disabled state")
+equal(rules[1], otherRule, "re-added rule uses default priority at end of list")
+equal(rules[2], rendRule, "re-added rule appended")
+RemoveRule(Text("Talent"))
+rendRule.color[1] = 0.8
+CheckColor(history[1].color, tint, "editing restored color cannot mutate history")
+RemoveRule(Text("Rend"))
+equal(#history, 2, "repeat removal replaces the same saved ID's entry")
+equal(history[1].spellID, 301, "older entry comes first")
+equal(history[2].spellID, 772, "repeat removal moves saved ID to newest position")
+local latestTint = {0.8, 0.5, 0.75}
+CheckColor(history[2].color, latestTint, "repeat removal remembers latest color")
+
+-- Simulate reload: only copies of the saved variables survive; the addon,
+-- editor and spellbook cache are built again from scratch.
+MinimalRangeDB = CopyTable(MinimalRangeDB)
+MinimalRangeCharacterDB = CopyTable(MinimalRangeCharacterDB)
+addon = {Display = addon.Display, Nameplates = addon.Nameplates}
+wipe(frames)
+wipe(callbacks)
+local rend3 = spell(6547, "Rend", "Rang 3")
+book.nativeIDs.Rend = 6547
+SetBook(shock2, talent, rend3)
+LoadAddon()
+Fire("ADDON_LOADED", "MinimalRange")
+rules = MinimalRangeCharacterDB.spellRules
+history = MinimalRangeCharacterDB.rememberedSpellColors
+editor:Show()
+rendRule = AddSpell("Rend")
+equal(rendRule.spellID, 6547, "new rule anchors the upgraded rank")
+CheckColor(rendRule.color, latestTint, "color survives reload and rank replacement")
+
+-- Conflicting legacy ranks: newest matching removal wins, even over
+-- an older exact match, and removing one duplicate leaves the other intact.
+rules[2], rules[3] = CopyTable(first), CopyTable(second)
+editor:Hide()
+editor:Show()
+local oldShock = Text("Earth Shock")
+local newShock = Find(function(frame) return frame.text == "Earth Shock" and frame ~= oldShock end)
+local remainingColor = rules[2].color
+RemoveRule(newShock)
+equal(rules[2].color, remainingColor, "remaining legacy duplicate color untouched")
+RemoveRule(oldShock)
+equal(history[#history].spellID, 8042, "newest duplicate keeps its original lower-rank ID")
+CheckColor(AddSpell("Earth Shock").color, first.color, "newer resolved match wins over older exact match")
+
+local different = spell(501, "Unavailable")
+local ambiguousOld = spell(601, "Shared")
+local variantA, variantB = spell(602, "Shared", "Variant A"), spell(603, "Shared", "Variant B")
+rules[#rules + 1] = addon.NewSpellRule(500, tint)
+rules[#rules + 1] = addon.NewSpellRule(ambiguousOld.spellID, tint)
+book.nativeIDs.Shared = variantA.spellID
+SetBook(shock2, talent, rend3, different, variantA, variantB)
+Fire("SPELLS_CHANGED")
+RemoveRule(Text("Unavailable"))
+RemoveRule(Text("Shared"))
+CheckColor(AddSpell("Unavailable").color, default, "unresolved same-name entry cannot restore a color")
+CheckColor(AddSpell("Shared (Variant A)").color, default, "ambiguous same-name entry cannot restore a color")
+
+local relearned = spell(500, "Unavailable")
+SetBook(shock2, talent, rend3, relearned, variantA, variantB)
+Fire("SPELLS_CHANGED")
+CheckColor(AddSpell("Unavailable").color, tint, "exact ID restores color after ability becomes available again")
+
+callbacks["Settings.CategoryDefaulted"](nil, {})
+assert(#history > 0 and #rules > 0, "unrelated category reset preserves spell settings")
+callbacks["Settings.CategoryDefaulted"](nil, spellRulesCategory)
+equal(#history, 0, "Spell Rules reset clears remembered colors")
+equal(#rules, 0, "Spell Rules reset clears active rules")
+rendRule = AddSpell("Rend")
+CheckColor(rendRule.color, default, "old color no longer restored after category reset")
+rendRule.color = CopyTable(tint)
+RemoveRule(Text("Rend"))
+equal(#history, 1, "new removals are remembered after reset")
+callbacks["Settings.Defaulted"]()
+equal(#history, 0, "all-settings reset clears remembered colors")
+CheckColor(AddSpell("Rend").color, default, "old color no longer restored after all-settings reset")
 
 -- Account-to-character migration is still compatible with older configurations.
 MinimalRangeDB = {displayMode = "untargeted", spellRules = {first}, enabled = false}
